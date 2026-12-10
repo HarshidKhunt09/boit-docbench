@@ -22,7 +22,8 @@ export function truncateMiddle(name: string, max = 30): string {
   return `${base.slice(0, head)}…${tail > 0 ? base.slice(-tail) : ""}${ext}`;
 }
 
-const numberFmt = new Intl.NumberFormat("en-IN");
+/** Grouping for UI counters (chars, rows, pages, chunks): always 1,234,567. Amounts quoted from documents are shown verbatim. */
+const numberFmt = new Intl.NumberFormat("en-US");
 export function formatNumber(n: number): string {
   return numberFmt.format(n);
 }
@@ -133,21 +134,27 @@ export const REJECTION_TITLE: Record<RejectionCode, string> = {
   NO_TEXT: "No readable text",
 };
 
-/** Fallback explanation per rejection code, used only when the server sends no message. */
+/**
+ * Fallback detail per rejection code, shown under the short title only when the
+ * server sends no message. Worded so it never repeats the title.
+ */
 export const REJECTION_TEXT: Record<RejectionCode, string> = {
-  EMPTY_FILE: "The file is empty (0 bytes).",
-  FILE_TOO_LARGE: "The file is larger than the upload limit.",
-  TOO_MANY_FILES: "Too many files in one upload.",
-  UNSUPPORTED_TYPE: "This file type isn't supported.",
-  TYPE_MISMATCH: "The contents don't match the file extension.",
-  UNREADABLE: "The file is damaged or couldn't be parsed.",
-  NO_TEXT: "No readable text was found in this file.",
+  EMPTY_FILE: "The file has 0 bytes.",
+  FILE_TOO_LARGE: "It is over the upload size limit.",
+  TOO_MANY_FILES: "This upload had more files than allowed at once.",
+  UNSUPPORTED_TYPE: "Use PDF, TXT, MD, CSV, PNG or JPG.",
+  TYPE_MISMATCH: "Its contents don't match its extension.",
+  UNREADABLE: "It could not be opened or parsed.",
+  NO_TEXT: "There was no text to analyse in it.",
 };
 
-/** One explanation line for a rejected file: the server's specific message, else the generic text. */
+/** One detail line for a rejected file: the server's specific message, else the fallback. */
 export function rejectionDetail(code: RejectionCode, message: string | null | undefined): string {
   const m = message?.trim();
-  return m ? m : REJECTION_TEXT[code];
+  if (!m) return REJECTION_TEXT[code];
+  // Never echo the short title as the detail.
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z]/g, "");
+  return norm(m) === norm(REJECTION_TITLE[code]) ? REJECTION_TEXT[code] : m;
 }
 
 export function fileExtension(name: string): string {
