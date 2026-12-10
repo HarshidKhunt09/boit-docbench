@@ -15,8 +15,8 @@ export interface OcrEngine {
   terminate(): Promise<void>;
 }
 
-class OcrUnavailableError extends Error {}
-class OcrTimeoutError extends Error {}
+export class OcrUnavailableError extends Error {}
+export class OcrTimeoutError extends Error {}
 
 /** tesseract.js engine: one lazily created worker, reused, with a per-image timeout. */
 export function createTesseractEngine(options: { cachePath: string; timeoutMs: number }): OcrEngine {
