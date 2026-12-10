@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, FileSearch, X } from "lucide-react";
+import { AlertTriangle, FileSearch, SearchX, X } from "lucide-react";
 import type { DocumentDetail } from "@docbench/shared";
 import * as api from "../api/client";
 import type { ViewerTarget } from "../state/useWorkbench";
@@ -81,14 +81,14 @@ export function SourceViewer({
   }, [doc, match, target?.nonce]);
 
   const header = (
-    <div className="pane__head">
+    <div className="pane__head viewer__head">
       {doc ? (
-        <p className="viewer__doc" title={doc.originalName}>
+        <h2 className="viewer__doc" title={doc.originalName}>
           <FileTile format={doc.format} size="sm" />
           <span className="viewer__name">{doc.originalName}</span>
-        </p>
+        </h2>
       ) : (
-        <h2 className="pane__title">Source viewer</h2>
+        <h2 className="viewer__doc viewer__doc--empty">Source viewer</h2>
       )}
       <button ref={closeRef} type="button" className="icon-btn" aria-label="Close source viewer" title="Close (Esc)" onClick={onClose}>
         <X size={16} aria-hidden />
@@ -105,7 +105,7 @@ export function SourceViewer({
     );
   } else if (load.status === "loading" || load.status === "idle") {
     body = (
-      <div className="viewer__loading">
+      <div className="viewer__loading" role="status">
         <Spinner /> Loading document…
       </div>
     );
@@ -115,32 +115,33 @@ export function SourceViewer({
     const shape = documentShape(doc);
     body = (
       <>
-        <p className="viewer__stats">
-          {shape && <span>{shape}</span>}
-          <span className="num">{formatNumber(doc.charCount)} chars</span>
-          <span>{plural(doc.segments.length, "segment")}</span>
-        </p>
-        {target.quote && (
-          <div className={`viewer__quote${match ? "" : " viewer__quote--missing"}`}>
-            <div className="viewer__quote-head">
-              <span>
-                Cited at <span className="mono">{target.locator}</span>
-              </span>
+        <div className="viewer__meta">
+          <p className="viewer__stats">
+            {shape && <span>{shape}</span>}
+            <span className="num">{formatNumber(doc.charCount)} chars</span>
+            <span>{plural(doc.segments.length, "segment")}</span>
+          </p>
+          {target.quote && (
+            <p className="viewer__cited">
+              {match ? "Highlighted quote at" : "Cited at"} <span className="viewer__loc">{target.locator}</span>
               {target.verified === false && <UnverifiedTag />}
-            </div>
-            <q>{target.quote}</q>
-            {!match && (
-              <p className="viewer__quote-note">
-                <AlertTriangle size={12} aria-hidden /> This exact text wasn't found in the document, so nothing is highlighted.
-              </p>
-            )}
+            </p>
+          )}
+        </div>
+        {target.quote && !match && (
+          <div className="viewer__notice" role="note">
+            <p className="viewer__notice-title">
+              <SearchX size={16} aria-hidden /> Quote not found in this document
+            </p>
+            <q className="viewer__notice-quote">{target.quote}</q>
+            <p className="viewer__notice-body">The exact text could not be located, so nothing is highlighted.</p>
           </div>
         )}
         {doc.warnings.length > 0 && (
-          <ul className="warnings warnings--compact">
+          <ul className="viewer__warn">
             {doc.warnings.map((w, i) => (
               <li key={i}>
-                <AlertTriangle size={12} aria-hidden /> {w}
+                <AlertTriangle size={16} aria-hidden /> {w}
               </li>
             ))}
           </ul>
@@ -155,7 +156,7 @@ export function SourceViewer({
                   {splitByRange(seg.text, range).map((part, j) =>
                     part.highlighted ? (
                       // Scroll to the first segment of the match.
-                      <mark key={j} ref={match?.index === i ? markRef : undefined}>
+                      <mark key={`${j}-${target.nonce}`} ref={match?.index === i ? markRef : undefined}>
                         {part.text}
                       </mark>
                     ) : (
