@@ -6,8 +6,12 @@ export const extractPdf: Extractor = async ({ buffer }) => {
   let pages: string[];
   try {
     const pdf = await getDocumentProxy(new Uint8Array(buffer), { verbosity: 0 });
-    const result = await extractText(pdf, { mergePages: false });
-    pages = result.text;
+    try {
+      pages = (await extractText(pdf, { mergePages: false })).text;
+    } finally {
+      // release the parsed document (and its worker-side resources) even when extraction fails
+      await pdf.loadingTask.destroy().catch(() => undefined);
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : "";
     if (/password/i.test(message)) {
