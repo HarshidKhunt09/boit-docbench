@@ -152,7 +152,8 @@ export function createAnalysisRepo(db: Db) {
           result.id, result.instruction, result.provider, result.model, "completed",
           JSON.stringify(result), null, result.stats.durationMs, result.createdAt,
         );
-        for (const d of result.documents) insertLink.run(result.id, d.id);
+        // a document deleted while the analysis ran keeps its name in the stored result only
+        for (const d of result.documents) if (docExists.get(d.id)) insertLink.run(result.id, d.id);
         for (const f of result.findings) {
           insertFinding.run(f.id, result.id, f.category, f.severity, f.kind, f.title, f.detail, f.confidence);
           for (const s of f.sources) {
