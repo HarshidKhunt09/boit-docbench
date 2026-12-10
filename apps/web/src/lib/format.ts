@@ -122,7 +122,18 @@ export function providerLabel(provider: ProviderName): string {
   return provider === "openai" ? "AI analysis" : "Offline analyst";
 }
 
-/** Human explanation per rejection code; the server message is shown underneath when it adds detail. */
+/** Short label per rejection code, shown next to the file name. */
+export const REJECTION_TITLE: Record<RejectionCode, string> = {
+  EMPTY_FILE: "Empty file",
+  FILE_TOO_LARGE: "Too large",
+  TOO_MANY_FILES: "Too many files",
+  UNSUPPORTED_TYPE: "Not supported",
+  TYPE_MISMATCH: "Wrong file type",
+  UNREADABLE: "Damaged file",
+  NO_TEXT: "No readable text",
+};
+
+/** Fallback explanation per rejection code, used only when the server sends no message. */
 export const REJECTION_TEXT: Record<RejectionCode, string> = {
   EMPTY_FILE: "The file is empty (0 bytes).",
   FILE_TOO_LARGE: "The file is larger than the upload limit.",
@@ -132,6 +143,12 @@ export const REJECTION_TEXT: Record<RejectionCode, string> = {
   UNREADABLE: "The file is damaged or couldn't be parsed.",
   NO_TEXT: "No readable text was found in this file.",
 };
+
+/** One explanation line for a rejected file: the server's specific message, else the generic text. */
+export function rejectionDetail(code: RejectionCode, message: string | null | undefined): string {
+  const m = message?.trim();
+  return m ? m : REJECTION_TEXT[code];
+}
 
 export function fileExtension(name: string): string {
   const dot = name.lastIndexOf(".");
