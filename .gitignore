@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+apps/api/data/
+*.traineddata
+.DS_Store
+playwright-report/
+test-results/
+# 25 MB oversized-file sample is generated, not committed (python3 test-files/generate.py test-files)
+test-files/invalid/too-large-25mb.txt
