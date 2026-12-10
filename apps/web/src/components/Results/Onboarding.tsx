@@ -14,8 +14,11 @@ export function Onboarding({ hasDocuments }: { hasDocuments: boolean }) {
         <p className="intro__body">
           {hasDocuments ? (
             <>
-              Choose a check above and press Analyse, or <kbd className="kbd">{isMac ? "⌘" : "Ctrl"} ↵</kbd>. Every finding links back to the
-              exact quote it came from.
+              Choose a check above and press Analyse
+              <span className="kbd-hint">
+                , or <kbd className="kbd">{isMac ? "⌘" : "Ctrl"} ↵</kbd>
+              </span>
+              . Every finding links back to the exact quote it came from.
             </>
           ) : (
             <>
@@ -45,7 +48,6 @@ export function Onboarding({ hasDocuments }: { hasDocuments: boolean }) {
             <span className="preview__dot" />
             <span className="ghost" style={{ width: `${w}%` }} />
             <span className="ghost ghost--tag" />
-            <span className="ghost ghost--chip" />
             <span className="ghost ghost--chip" />
           </div>
         ))}
