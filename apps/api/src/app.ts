@@ -38,6 +38,7 @@ export function createApp(deps: AppDeps): Express {
       extractors: createExtractors(deps.ocr),
       maxFileBytes: Math.round(config.maxFileMb * 1024 * 1024),
       maxFiles: config.maxFiles,
+      rateLimitPerMinute: config.uploadRateLimitPerMinute,
     }),
   );
 

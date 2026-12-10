@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import type { DocumentSummary, RejectedFile, UploadResponse } from "@docbench/shared";
 import type { DocumentRepo } from "../../db/repositories.js";
@@ -8,10 +9,18 @@ import { toIncomingFiles, uploadMiddleware } from "../middleware/upload.js";
 
 const IdParam = z.object({ id: z.string().min(1).max(100) });
 
-export function documentsRouter(deps: IngestDeps & { documents: DocumentRepo }): Router {
+export function documentsRouter(deps: IngestDeps & { documents: DocumentRepo; rateLimitPerMinute: number }): Router {
   const router = Router();
+  const limiter = rateLimit({
+    windowMs: 60_000,
+    limit: deps.rateLimitPerMinute,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, _res, next) => next(new AppError("RATE_LIMITED", "Too many uploads in a short time. Wait a minute and try again.")),
+  });
 
-  router.post("/", uploadMiddleware({ maxFileBytes: deps.maxFileBytes, maxFiles: deps.maxFiles }), async (req, res) => {
+  // uploads are processed one file at a time (OCR is serial); the limiter bounds requests per client
+  router.post("/", limiter, uploadMiddleware({ maxFileBytes: deps.maxFileBytes, maxFiles: deps.maxFiles }), async (req, res) => {
     const files = toIncomingFiles(req.files as Express.Multer.File[] | undefined);
     if (files.length === 0) {
       throw new AppError("NO_FILES", 'No files were sent. Use multipart field "files".');

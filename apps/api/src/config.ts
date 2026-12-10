@@ -6,6 +6,7 @@ import { z } from "zod";
 export const API_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const ConfigSchema = z.object({
+  host: z.string().trim().min(1).default("127.0.0.1"),
   port: z.coerce.number().int().min(1).max(65535).default(8787),
   openaiApiKey: z.string().trim().default(""),
   openaiModel: z.string().trim().min(1).default("gpt-4o-mini"),
@@ -20,6 +21,7 @@ const ConfigSchema = z.object({
   analysisTimeoutMs: z.coerce.number().int().positive().default(120_000),
   aiConcurrency: z.coerce.number().int().min(1).max(10).default(3),
   analysisRateLimitPerMinute: z.coerce.number().int().positive().default(20),
+  uploadRateLimitPerMinute: z.coerce.number().int().positive().default(30),
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
@@ -29,6 +31,7 @@ const empty = (v: string | undefined): string | undefined => (v === undefined ||
 /** Parse configuration from environment variables. Throws a readable error on invalid values. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = ConfigSchema.safeParse({
+    host: empty(env.HOST),
     port: empty(env.PORT),
     openaiApiKey: env.OPENAI_API_KEY ?? "",
     openaiModel: empty(env.OPENAI_MODEL),
@@ -43,6 +46,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     analysisTimeoutMs: empty(env.ANALYSIS_TIMEOUT_MS),
     aiConcurrency: empty(env.AI_CONCURRENCY),
     analysisRateLimitPerMinute: empty(env.ANALYSIS_RATE_LIMIT),
+    uploadRateLimitPerMinute: empty(env.UPLOAD_RATE_LIMIT),
   });
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
@@ -53,5 +57,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
 /** Defaults for tests: in-memory friendly, generous limits. */
 export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
-  return { ...ConfigSchema.parse({}), dbPath: ":memory:", analysisRateLimitPerMinute: 1000, ...overrides };
+  return { ...ConfigSchema.parse({}), dbPath: ":memory:", analysisRateLimitPerMinute: 1000, uploadRateLimitPerMinute: 1000, ...overrides };
 }

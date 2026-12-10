@@ -263,6 +263,16 @@ describe("API errors", () => {
     expect(missing.body.error.code).toBe("NOT_FOUND");
   });
 
+  it("rate limits uploads", async () => {
+    const limited = buildTestApp({ config: { uploadRateLimitPerMinute: 1 } });
+    await request(limited.app).post("/api/documents").attach("files", samplePath("valid/06-kyc-note.md"));
+    const res = await request(limited.app).post("/api/documents").attach("files", samplePath("valid/06-kyc-note.md"));
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe("RATE_LIMITED");
+    expect((await request(limited.app).get("/api/documents")).status).toBe(200);
+    await limited.close();
+  });
+
   it("rate limits analyses", async () => {
     const limited = buildTestApp({ config: { analysisRateLimitPerMinute: 1 } });
     await request(limited.app).post("/api/analyses").send({ instruction: INSTRUCTION, documentIds: ["a"] });
