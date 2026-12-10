@@ -1,9 +1,19 @@
 import { useRef, useState, type DragEvent } from "react";
-import { Plus } from "lucide-react";
+import { Upload } from "lucide-react";
 
 export const ACCEPT = ".pdf,.txt,.md,.csv,.png,.jpg,.jpeg";
 
-export function UploadDropzone({ onFiles, limitsText }: { onFiles: (files: File[]) => void; limitsText: string }) {
+export function UploadDropzone({
+  onFiles,
+  limitsText,
+  large = false,
+}: {
+  onFiles: (files: File[]) => void;
+  /** Helper text; " · " marks the only places it may wrap. */
+  limitsText: string;
+  /** The roomier version shown as the sidebar's empty state. */
+  large?: boolean;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const depth = useRef(0);
@@ -20,7 +30,7 @@ export function UploadDropzone({ onFiles, limitsText }: { onFiles: (files: File[
     <>
       <button
         type="button"
-        className={`dropzone${over ? " is-over" : ""}`}
+        className={`dropzone${large ? " dropzone--large" : ""}${over ? " is-over" : ""}`}
         onClick={() => input.current?.click()}
         onDragEnter={(e) => {
           e.preventDefault();
@@ -34,10 +44,19 @@ export function UploadDropzone({ onFiles, limitsText }: { onFiles: (files: File[
         }}
         onDrop={onDrop}
       >
-        <Plus size={16} strokeWidth={1.75} aria-hidden />
+        <span className="dropzone__icon" aria-hidden>
+          <Upload size={16} strokeWidth={1.75} />
+        </span>
         <span className="dropzone__text">
-          <span className="dropzone__title">{over ? "Release to add" : "Add files or drop here"}</span>
-          <span className="dropzone__limits">{limitsText}</span>
+          <span className="dropzone__title">{over ? "Drop to upload" : "Add documents"}</span>
+          <span className="dropzone__limits">
+            {limitsText.split(" · ").map((part, i) => (
+              <span key={part}>
+                {i > 0 && " · "}
+                <span className="nowrap">{part}</span>
+              </span>
+            ))}
+          </span>
         </span>
       </button>
       <input

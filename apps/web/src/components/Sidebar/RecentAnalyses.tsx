@@ -1,5 +1,5 @@
 import type { AnalysisListItem } from "@docbench/shared";
-import { formatRelative } from "../../lib/format";
+import { formatRelative, plural } from "../../lib/format";
 import { Spinner } from "../ui/Spinner";
 
 export function RecentAnalyses({
@@ -18,12 +18,17 @@ export function RecentAnalyses({
   disabled: boolean;
   onOpen: (id: string) => void;
 }) {
-  if (error && !items) return <p className="side-note">History unavailable.</p>;
-  if (!items) return <p className="side-note">Loading…</p>;
-  if (items.length === 0) return <p className="side-note">Runs appear here after you analyse.</p>;
+  if (error && !items) return <p className="side-note">History is unavailable right now.</p>;
+  if (!items)
+    return (
+      <p className="side-note">
+        <Spinner size={12} /> Loading…
+      </p>
+    );
+  if (items.length === 0) return <p className="side-note">Your analyses will appear here.</p>;
   return (
     <>
-      {disabled && <p className="side-note recent__note">Available when the current analysis finishes.</p>}
+      {disabled && <p className="side-note">Available when the current analysis finishes.</p>}
       <ul className={`recent${disabled ? " is-disabled" : ""}`}>
         {items.slice(0, 12).map((a) => (
           <li key={a.id}>
@@ -37,9 +42,8 @@ export function RecentAnalyses({
             >
               <span className="recent__title">{a.instruction}</span>
               <span className="recent__meta">
-                <span>{formatRelative(a.createdAt)}</span>
-                <span className="num">{a.findingCount} findings</span>
-                {loadingId === a.id && <Spinner size={10} />}
+                {formatRelative(a.createdAt)} · <span className="num">{plural(a.findingCount, "finding")}</span>
+                {loadingId === a.id && <Spinner size={12} />}
               </span>
             </button>
           </li>

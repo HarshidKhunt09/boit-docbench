@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, Eye, Trash2 } from "lucide-react";
 import type { DocumentSummary } from "@docbench/shared";
-import { documentShape, formatNumber, formatRelative, plural } from "../../lib/format";
+import { FORMAT_LABEL, documentShape, formatNumber, formatRelative, plural } from "../../lib/format";
 import { FileTile } from "../ui/FileTile";
 import { Spinner } from "../ui/Spinner";
 
@@ -33,18 +33,15 @@ export function DocumentRow({
         <button type="button" className="doc-row__name" onClick={onOpen} title={`${doc.originalName}\nAdded ${formatRelative(doc.createdAt)}`}>
           {doc.originalName}
         </button>
-        <div className="doc-row__meta">
-          <span className="doc-row__status">
-            <span className="dot dot--green" aria-hidden /> Ready
-          </span>
-          {shape && <span>{shape}</span>}
-          <span className="num">{formatNumber(doc.charCount)} chars</span>
+        <p className="doc-row__meta">
+          <span className="num">{[FORMAT_LABEL[doc.format], shape, `${formatNumber(doc.charCount)} chars`].filter(Boolean).join(" · ")}</span>
           {doc.warnings.length > 0 && (
             <span className="doc-row__warn" title={doc.warnings.join("\n")}>
-              <AlertTriangle size={11} aria-hidden /> {plural(doc.warnings.length, "warning")}
+              <AlertTriangle size={12} strokeWidth={2} aria-hidden />
+              <span className="visually-hidden">{plural(doc.warnings.length, "warning")}</span>
             </span>
           )}
-        </div>
+        </p>
         {error && (
           <p className="doc-row__error" role="alert">
             {error}
@@ -68,7 +65,7 @@ export function DocumentRow({
                 }
               }}
             >
-              {busy ? <Spinner size={11} /> : "Remove"}
+              {busy ? <Spinner size={12} /> : "Remove"}
             </button>
             <button type="button" className="btn btn--ghost btn--xs" onClick={() => setConfirming(false)}>
               Cancel
@@ -79,7 +76,7 @@ export function DocumentRow({
       {!confirming && (
         <div className="doc-row__actions">
           <button type="button" className="icon-btn icon-btn--sm" aria-label={`View ${doc.originalName}`} title="View source" onClick={onOpen}>
-            <Eye size={14} aria-hidden />
+            <Eye size={16} strokeWidth={1.75} aria-hidden />
           </button>
           <button
             type="button"
@@ -91,7 +88,7 @@ export function DocumentRow({
               setConfirming(true);
             }}
           >
-            <Trash2 size={14} aria-hidden />
+            <Trash2 size={16} strokeWidth={1.75} aria-hidden />
           </button>
         </div>
       )}

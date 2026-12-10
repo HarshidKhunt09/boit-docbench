@@ -19,7 +19,8 @@ export function DocumentsPanel({ state, actions }: { state: WorkbenchState; acti
     });
   };
   const limits = health.status === "ok" ? health.data.limits : null;
-  const limitsText = `PDF, TXT, MD, CSV, PNG, JPG · ${limits?.maxFileMb ?? 10} MB each`;
+  const limitsText = `Drop files or browse · PDF, TXT, MD, CSV, PNG, JPG · up to ${limits?.maxFileMb ?? 10} MB`;
+  const empty = state.documentsLoaded && documents.length === 0 && uploads.length === 0;
   const allSelected = documents.length > 0 && selected.length === documents.length;
   const someSelected = selected.length > 0 && !allSelected;
   const status = uploads.length
@@ -33,22 +34,6 @@ export function DocumentsPanel({ state, actions }: { state: WorkbenchState; acti
           <h2 id="docs-heading" className="side-label">
             Documents <span className="side-count num">{documents.length}</span>
           </h2>
-          {documents.length > 0 && (
-            <label className="select-all">
-              <input
-                type="checkbox"
-                className="checkbox"
-                checked={allSelected}
-                ref={(el) => {
-                  if (el) el.indeterminate = someSelected;
-                }}
-                onChange={() => actions.selectAll(!allSelected)}
-              />
-              <span className={selected.length > LIMITS.maxDocumentsPerAnalysis ? "is-over" : ""}>
-                {selected.length}/{documents.length} selected
-              </span>
-            </label>
-          )}
         </div>
         <p className="visually-hidden" aria-live="polite">
           {status}
@@ -66,6 +51,24 @@ export function DocumentsPanel({ state, actions }: { state: WorkbenchState; acti
               Retry
             </button>
           </div>
+        )}
+
+        {documents.length > 1 && (
+          <label className="select-all">
+            <input
+              type="checkbox"
+              className="checkbox"
+              checked={allSelected}
+              ref={(el) => {
+                if (el) el.indeterminate = someSelected;
+              }}
+              onChange={() => actions.selectAll(!allSelected)}
+            />
+            <span className="select-all__label">Select all</span>
+            <span className={`select-all__count num${selected.length > LIMITS.maxDocumentsPerAnalysis ? " is-over" : ""}`}>
+              {selected.length} of {documents.length} selected
+            </span>
+          </label>
         )}
 
         {(documents.length > 0 || uploads.length > 0) && (
@@ -86,17 +89,17 @@ export function DocumentsPanel({ state, actions }: { state: WorkbenchState; acti
             ))}
           </ul>
         )}
-        <UploadDropzone onFiles={(f) => void actions.uploadFiles(f)} limitsText={limitsText} />
+        <UploadDropzone onFiles={(f) => void actions.uploadFiles(f)} limitsText={limitsText} large={empty} />
       </section>
 
       {rejected.length > 0 && (
         <section className="side-section" aria-labelledby="rejected-heading">
           <div className="side-head">
             <h2 id="rejected-heading" className="side-label">
-              Couldn't use <span className="side-count side-count--red num">{rejected.length}</span>
+              Couldn't use <span className="side-count num">{rejected.length}</span>
             </h2>
             {rejected.length > 1 && (
-              <button type="button" className="link link--muted" onClick={() => actions.dismissRejected("all")}>
+              <button type="button" className="side-action" onClick={() => actions.dismissRejected("all")}>
                 Clear
               </button>
             )}
