@@ -157,8 +157,9 @@ export function docTypeFromText(text: string): DocTypeKey {
 
 /** Stable key for a missing item: its document type ("gst_certificate"), "signature", or its normalised words. */
 export function missingKey(item: string): string {
+  // "Unsigned application form" / "Signed application form" are about the signature, not the form
+  if (/signature|\b(?:un)?signed\b|sign-off/i.test(item)) return "signature";
   const type = docTypeFromText(item);
   if (type !== "other") return type;
-  if (/signature|signed|sign-off/i.test(item)) return "signature";
   return item.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }

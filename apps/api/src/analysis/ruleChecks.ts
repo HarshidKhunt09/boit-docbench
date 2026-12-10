@@ -8,6 +8,9 @@ const sourceKey = (s: RawSource): string => `${s.documentId}|${normalizeText(s.q
 /** Model findings of these categories are replaced when a rule finding covers the same thing. */
 const REPLACEABLE = new Set<RawFinding["category"]>(["discrepancy", "risk", "missing"]);
 
+/** Different things that a model sometimes compares as if they were one (e.g. home vs business address). */
+const NEVER_COMPARED: Array<[string, string]> = [["registered_address", "residential_address"]];
+
 /** Map the model's field names onto the canonical ones the rules understand. */
 function canonicalise(input: CrossDocumentInput): CrossDocumentInput {
   return {
@@ -56,7 +59,15 @@ export function withRuleChecks(input: CrossDocumentInput, llm: CrossDocumentOutp
   };
   const docsOf = (f: { sources: RawSource[] }): Set<string> => new Set(f.sources.map((s) => s.documentId));
 
-  const llmInfo = llm.findings.map((f) => ({ f, topics: topicsOf(f), docs: docsOf(f) }));
+  // a "discrepancy" between two different fields (registered vs residential address) is not one
+  const comparesDifferentThings = (f: RawFinding): boolean => {
+    if (f.category !== "discrepancy") return false;
+    const fields = new Set(f.sources.flatMap(fieldsOfSource));
+    return NEVER_COMPARED.some(([a, b]) => fields.has(a) && fields.has(b));
+  };
+  const llmFindings = llm.findings.filter((f) => !comparesDifferentThings(f));
+
+  const llmInfo = llmFindings.map((f) => ({ f, topics: topicsOf(f), docs: docsOf(f) }));
   const covers = (rule: RawFinding, i: (typeof llmInfo)[number]): boolean => {
     if (!rule.topic || !REPLACEABLE.has(i.f.category) || !i.topics.has(rule.topic)) return false;
     if (rule.topic.startsWith("missing:")) return true;
@@ -66,7 +77,7 @@ export function withRuleChecks(input: CrossDocumentInput, llm: CrossDocumentOutp
   };
 
   // legacy coverage for untagged rule findings: the model already cites the same quotes
-  const llmSources = llm.findings.map((f) => new Set(f.sources.map(sourceKey)));
+  const llmSources = llmFindings.map((f) => new Set(f.sources.map(sourceKey)));
   const citedByModel = (sources: RawSource[]): boolean => {
     const keys = sources.map(sourceKey);
     const needed = Math.min(2, keys.length);
@@ -90,19 +101,33 @@ export function withRuleChecks(input: CrossDocumentInput, llm: CrossDocumentOutp
     }
   }
   const findings: RawFinding[] = [];
-  llm.findings.forEach((f, i) => {
+  llmFindings.forEach((f, i) => {
     const rule = replacement.get(i);
     if (rule) findings.push(rule);
     else if (!dropped.has(i)) findings.push(f);
   });
   findings.push(...extra);
 
-  // comparison rows: one row per canonical field; the rule row wins
-  const ruleFields = new Set(rules.comparison.map((r) => canonicalField(r.field.replace(/_/g, " "))));
-  const comparison = [
-    ...rules.comparison,
-    ...llm.comparison.filter((r) => !ruleFields.has(canonicalField(r.field.replace(/_/g, " ")))),
-  ];
+  // comparison rows: one row per canonical field; the rule row wins. In the model's rows, a cell
+  // whose quote belongs to a different field (a residential address in a registered-address row)
+  // is emptied, and a row left with one value is single-source.
+  const canon = (field: string): string => canonicalField(field.replace(/_/g, " "));
+  const ruleFields = new Set(rules.comparison.map((r) => canon(r.field)));
+  const llmRows = llm.comparison
+    .filter((r) => !ruleFields.has(canon(r.field)))
+    .map((r) => {
+      const field = canon(r.field);
+      const cells = r.cells.map((c) => {
+        if (!c.quote) return c;
+        const fields = fieldsOfSource({ documentId: c.documentId, locator: c.locator ?? "", quote: c.quote });
+        return fields.length > 0 && !fields.includes(field) ? { ...c, value: null, quote: null, locator: null } : c;
+      });
+      const values = cells.filter((c) => c.value !== null).length;
+      return { ...r, cells, status: values <= 1 && r.status !== "single_source" ? ("single_source" as const) : r.status, values };
+    })
+    .filter((r) => r.values > 0)
+    .map(({ values: _values, ...r }) => r);
+  const comparison = [...rules.comparison, ...llmRows];
 
   // missing items: one per item (document type, signature, or words); the rule item wins
   const ruleKeys = new Map<string, RawMissing>(rules.missing.map((m) => [missingKey(m.item), m]));

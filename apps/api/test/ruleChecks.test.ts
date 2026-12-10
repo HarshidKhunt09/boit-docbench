@@ -96,13 +96,69 @@ describe("withRuleChecks", () => {
       ],
       comparison: [
         { field: "number_of_employees", label: "Employees", status: "mismatch", note: null, cells: [] },
-        { field: "business_type", label: "Business type", status: "single_source", note: null, cells: [] },
+        { field: "business_type", label: "Business type", status: "single_source", note: null, cells: [{ documentId: "form", value: "Bakery", quote: null, locator: null }] },
+        { field: "empty_row", label: "Nothing", status: "single_source", note: null, cells: [] },
       ],
       missing: [{ item: "GST registration certificate", reason: "Listed but absent.", expectedIn: null, sources: [] }],
     }));
     expect(merged.comparison.filter((r) => r.field.includes("employee"))).toHaveLength(1);
     expect(merged.comparison.map((r) => r.field)).toContain("business_type");
+    expect(merged.comparison.map((r) => r.field)).not.toContain("empty_row");
     expect(merged.missing.filter((m) => /gst/i.test(m.item))).toHaveLength(1);
     expect(merged.findings.filter((f) => /gst/i.test(f.title))).toHaveLength(1);
+  });
+
+  it("treats an unsigned-form finding as the same missing signature", () => {
+    const withSignature: CrossDocumentInput = {
+      ...input,
+      documents: input.documents.map((d) =>
+        d.id === "form"
+          ? { ...d, facts: [...d.facts, { field: "signature", label: "Signature", value: "____ (not signed)", quote: "Signature: ____ (not signed)", locator: "p.2" }] }
+          : d,
+      ),
+    };
+    const merged = withRuleChecks(withSignature, llm({
+      findings: [
+        finding({ category: "missing", severity: "high", title: "Unsigned Application Form", sources: [{ documentId: "form", locator: "p.2", quote: "Signature: ____ (not signed)" }] }),
+      ],
+      missing: [{ item: "Signed application form", reason: "Not signed.", expectedIn: null, sources: [] }],
+    }));
+    expect(merged.findings.filter((f) => /sign/i.test(f.title))).toHaveLength(1);
+    expect(merged.missing.filter((m) => /sign/i.test(m.item))).toEqual([expect.objectContaining({ item: "Applicant signature" })]);
+  });
+
+  it("drops a model 'discrepancy' between a registered and a residential address", () => {
+    const withKyc: CrossDocumentInput = {
+      ...input,
+      documents: [
+        ...input.documents.map((d) =>
+          d.id === "form"
+            ? { ...d, facts: [...d.facts, { field: "registered_address", label: "Registered address", value: "14 Lakeview Road", quote: "Registered address: 14 Lakeview Road", locator: "p.1" }] }
+            : d,
+        ),
+        {
+          id: "kyc", name: "kyc.md", format: "md", summary: "",
+          facts: [{ field: "residential_address", label: "Residential address", value: "22 Hillside Colony", quote: "Residential address: 22 Hillside Colony", locator: "line 5" }],
+        },
+      ],
+    };
+    const sources = [
+      { documentId: "form", locator: "p.1", quote: "Registered address: 14 Lakeview Road" },
+      { documentId: "kyc", locator: "line 5", quote: "Residential address: 22 Hillside Colony" },
+    ];
+    const merged = withRuleChecks(withKyc, llm({
+      findings: [finding({ severity: "medium", title: "Residential Address Mismatch", sources })],
+      comparison: [
+        {
+          field: "residential_address", label: "Residential address", status: "mismatch", note: null,
+          cells: sources.map((s) => ({ documentId: s.documentId, value: s.quote.split(": ")[1]!, quote: s.quote, locator: s.locator })),
+        },
+      ],
+    }));
+    expect(merged.findings.map((f) => f.title)).not.toContain("Residential Address Mismatch");
+    const row = merged.comparison.find((r) => r.field === "residential_address")!;
+    expect(row.status).toBe("single_source");
+    expect(row.cells.find((c) => c.documentId === "form")!.value).toBeNull();
+    expect(row.cells.find((c) => c.documentId === "kyc")!.value).toBe("22 Hillside Colony");
   });
 });
