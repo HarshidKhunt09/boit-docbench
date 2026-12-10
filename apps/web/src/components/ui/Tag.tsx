@@ -28,7 +28,7 @@ export function KindTag({ kind }: { kind: FindingKind }) {
       <Check size={11} strokeWidth={2.5} aria-hidden /> Fact
     </Tag>
   ) : (
-    <Tag dashed title="A conclusion the analyst model reasoned from the facts">
+    <Tag dashed title="A conclusion drawn by comparing the cited facts, such as a mismatch across documents">
       <Sparkles size={11} aria-hidden /> Interpretation
     </Tag>
   );

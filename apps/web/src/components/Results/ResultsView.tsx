@@ -79,7 +79,7 @@ export function ResultsView({
           <KindTag kind="extracted_fact" /> stated in a cited document, quote checked
         </span>
         <span>
-          <KindTag kind="ai_interpretation" /> reasoned by the analyst model from the facts
+          <KindTag kind="ai_interpretation" /> concluded by comparing cited facts, e.g. a mismatch across documents
         </span>
       </div>
       <Tabs tabs={tabs} active={tab} onChange={setTab} idPrefix="results" label="Result views" />
