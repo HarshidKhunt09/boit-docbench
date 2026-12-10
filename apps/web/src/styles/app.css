@@ -609,6 +609,9 @@ button.doc-row__name:hover { text-decoration: underline; text-underline-offset: 
   display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: var(--r-card);
   background: var(--primary); color: #fff; font-weight: 500; box-shadow: var(--shadow-pop); animation: rise 160ms var(--ease);
 }
+.toast__icon { flex: none; }
+.toast--success .toast__icon { color: #8fd6ab; }
+.toast--error .toast__icon { color: #ff9b91; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
 /* ================================================================== */

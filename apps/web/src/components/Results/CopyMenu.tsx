@@ -30,7 +30,8 @@ export function CopyMenu({ result }: { result: AnalysisResult }) {
   const copy = async (kind: "md" | "json") => {
     setOpen(false);
     const ok = await copyText(kind === "md" ? analysisToMarkdown(result) : analysisToJson(result));
-    notify(ok ? (kind === "md" ? "Copied as Markdown" : "Copied as JSON") : "Couldn't access the clipboard");
+    if (ok) notify(kind === "md" ? "Copied as Markdown" : "Copied as JSON");
+    else notify("Couldn't access the clipboard", "error");
   };
 
   return (
