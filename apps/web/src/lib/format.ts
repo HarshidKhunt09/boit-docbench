@@ -75,13 +75,11 @@ export const FORMAT_LABEL: Record<DocumentFormat, string> = {
   jpg: "JPG",
 };
 
-/** Short structural description: "2 pages", "9 rows", "OCR". */
+/** Short structural description: "2 pages" for PDFs, "OCR" for images. */
 export function documentShape(doc: Pick<DocumentSummary, "format" | "pageCount">): string | null {
   switch (doc.format) {
     case "pdf":
       return plural(doc.pageCount, "page");
-    case "csv":
-      return doc.pageCount > 0 ? plural(doc.pageCount, "row") : null;
     case "png":
     case "jpg":
       return "OCR";

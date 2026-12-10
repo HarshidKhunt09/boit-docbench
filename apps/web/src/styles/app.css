@@ -148,6 +148,10 @@ code {
   font-size: var(--fs-sm);
   white-space: nowrap;
 }
+.pill__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .pill--button:hover {
   background: var(--hover);
 }
@@ -200,6 +204,8 @@ code {
   padding: 0 var(--s4) var(--s4);
 }
 .center {
+  width: 100%;
+  min-width: 0;
   max-width: 1080px;
   margin: 0 auto;
   padding: var(--s5) var(--s6) var(--s8);
@@ -958,7 +964,7 @@ button.doc-row__name:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 0;
+  gap: 2px 16px;
   color: var(--ink-3);
   font-size: var(--fs-sm);
 }
@@ -966,11 +972,6 @@ button.doc-row__name:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-.results__meta > * + *::before {
-  content: "·";
-  margin: 0 8px;
-  color: var(--ink-4);
 }
 .results__meta-warn {
   color: var(--amber);
@@ -1727,7 +1728,7 @@ button.doc-row__name:hover {
 }
 .segment {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr);
+  grid-template-columns: 92px minmax(0, 1fr);
 }
 .segment + .segment {
   border-top: 1px solid var(--line);
@@ -1738,9 +1739,11 @@ button.doc-row__name:hover {
   border-right: 1px solid var(--line);
   color: var(--ink-3);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   text-align: right;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .segment--hit .segment__loc {
   color: var(--ink);
@@ -1895,6 +1898,16 @@ mark {
     padding: 0 var(--s3);
   }
   .brand__sub {
+    display: none;
+  }
+  .topbar__actions {
+    min-width: 0;
+  }
+  .pill {
+    min-width: 0;
+    max-width: 170px;
+  }
+  .topbar__history-label {
     display: none;
   }
   .pane--docs {

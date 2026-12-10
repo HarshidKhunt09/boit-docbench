@@ -3,7 +3,7 @@ import { AlertTriangle, FileSearch, X } from "lucide-react";
 import type { DocumentDetail } from "@docbench/shared";
 import * as api from "../api/client";
 import type { ViewerTarget } from "../state/useWorkbench";
-import { documentShape, formatNumber } from "../lib/format";
+import { documentShape, formatNumber, plural } from "../lib/format";
 import { findQuoteInSegments, splitByRange } from "../lib/highlight";
 import { FormatBadge } from "./ui/FormatBadge";
 import { Spinner } from "./ui/Spinner";
@@ -115,7 +115,7 @@ export function SourceViewer({
         <p className="viewer__stats">
           {shape && <span>{shape}</span>}
           <span className="num">{formatNumber(doc.charCount)} chars</span>
-          <span>{doc.segments.length} segments</span>
+          <span>{plural(doc.segments.length, "segment")}</span>
         </p>
         {target.quote && (
           <div className={`viewer__quote${match ? "" : " viewer__quote--missing"}`}>

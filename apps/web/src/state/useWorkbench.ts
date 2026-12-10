@@ -122,14 +122,19 @@ function reducer(state: WorkbenchState, action: Action): WorkbenchState {
   switch (action.type) {
     case "health":
       return { ...state, health: action.health };
-    case "documentsLoaded":
+    case "documentsLoaded": {
+      // Oldest first, so the list reads in the order the case was assembled.
+      const documents = [...action.documents].sort(
+        (a, b) => a.createdAt.localeCompare(b.createdAt) || a.originalName.localeCompare(b.originalName),
+      );
       return {
         ...state,
-        documents: action.documents,
+        documents,
         documentsLoaded: true,
         documentsError: null,
-        selected: action.documents.slice(0, LIMITS.maxDocumentsPerAnalysis).map((d) => d.id),
+        selected: documents.slice(0, LIMITS.maxDocumentsPerAnalysis).map((d) => d.id),
       };
+    }
     case "documentsFailed":
       return { ...state, documentsLoaded: true, documentsError: action.message };
     case "uploadStart":

@@ -25,7 +25,7 @@ function ProviderPill({ health, onRetry }: { health: HealthState; onRetry: () =>
       className="pill"
       title={provider === "openai" ? `Analysis runs on OpenAI (${model})` : "No OPENAI_API_KEY set: a deterministic rule-based analyst is used"}
     >
-      <Dot tone={provider === "openai" ? "green" : "slate"} /> {providerLabel(provider, model)}
+      <Dot tone={provider === "openai" ? "green" : "slate"} /> <span className="pill__text">{providerLabel(provider, model)}</span>
     </span>
   );
 }
@@ -52,8 +52,8 @@ export function TopBar({
       </div>
       <div className="topbar__actions">
         <ProviderPill health={health} onRetry={onRetryHealth} />
-        <Button variant="ghost" icon={<History size={15} aria-hidden />} onClick={onOpenHistory}>
-          History
+        <Button variant="ghost" icon={<History size={15} aria-hidden />} onClick={onOpenHistory} aria-label="History">
+          <span className="topbar__history-label">History</span>
         </Button>
       </div>
     </header>
