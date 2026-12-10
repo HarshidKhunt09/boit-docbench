@@ -143,14 +143,15 @@ export function SourceViewer({
         )}
         <ol className="segments">
           {doc.segments.map((seg, i) => {
-            const range = match && match.index === i ? match.range : null;
+            const range = match?.ranges.get(i);
             return (
               <li key={seg.seq} className={`segment${range ? " segment--hit" : ""}`}>
                 <span className="segment__loc">{seg.locator}</span>
                 <p className="segment__text">
                   {splitByRange(seg.text, range).map((part, j) =>
                     part.highlighted ? (
-                      <mark key={j} ref={markRef}>
+                      // Scroll to the first segment of the match.
+                      <mark key={j} ref={match?.index === i ? markRef : undefined}>
                         {part.text}
                       </mark>
                     ) : (
