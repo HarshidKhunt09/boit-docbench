@@ -68,7 +68,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
-.num, .tabular { font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; }
 :focus { outline: none; }
 :focus-visible { outline: none; box-shadow: var(--focus); }
 
