@@ -1,6 +1,5 @@
-import type { AnalysisResult, Finding, SourceRef } from "@docbench/shared";
+import type { AnalysisResult, Finding, FindingCategory, SourceRef } from "@docbench/shared";
 import {
-  CATEGORY_LABEL,
   KIND_LABEL,
   SEVERITY_LABEL,
   SEVERITY_ORDER,
@@ -53,18 +52,48 @@ export function analysisToMarkdown(result: AnalysisResult): string {
     out.push("");
   }
 
-  out.push("## Discrepancies", "");
-  const findings = sortFindings(result.findings);
-  if (findings.length === 0) {
-    out.push("_No discrepancies found._", "");
-  } else {
+  // Findings grouped by category; empty sections are left out. Matches are not issues and are omitted.
+  const byCategory = (c: FindingCategory) => sortFindings(result.findings.filter((f) => f.category === c));
+  const findingLines = (findings: readonly Finding[]) => {
     findings.forEach((f, i) => {
       out.push(
-        `${i + 1}. **${f.title.trim()}** — ${SEVERITY_LABEL[f.severity]} severity · ${CATEGORY_LABEL[f.category]} · ${KIND_LABEL[f.kind]} · confidence ${Math.round(f.confidence * 100)}%`,
+        `${i + 1}. **${f.title.trim()}** — ${SEVERITY_LABEL[f.severity]} severity · ${KIND_LABEL[f.kind]} · confidence ${Math.round(f.confidence * 100)}%`,
       );
       if (f.detail.trim()) out.push(`   ${f.detail.trim()}`);
       out.push(...sourceLines(f.sources, "   "));
     });
+  };
+  const discrepancies = byCategory("discrepancy");
+  const risks = byCategory("risk");
+  const missingFindings = byCategory("missing");
+  const insights = byCategory("insight");
+
+  if (discrepancies.length + risks.length + missingFindings.length + insights.length + result.missing.length === 0) {
+    out.push("## Discrepancies", "", "_No discrepancies found._", "");
+  }
+  for (const [heading, findings] of [
+    ["Discrepancies", discrepancies],
+    ["Risks", risks],
+  ] as const) {
+    if (findings.length === 0) continue;
+    out.push(`## ${heading}`, "");
+    findingLines(findings);
+    out.push("");
+  }
+  if (missingFindings.length > 0 || result.missing.length > 0) {
+    out.push("## Missing information", "");
+    findingLines(missingFindings);
+    if (missingFindings.length > 0 && result.missing.length > 0) out.push("");
+    for (const m of result.missing) {
+      const where = m.expectedIn ? ` (expected in ${m.expectedIn})` : "";
+      out.push(`- **${m.item.trim()}**${where}: ${m.reason.trim()}`);
+      out.push(...sourceLines(m.sources, "  "));
+    }
+    out.push("");
+  }
+  if (insights.length > 0) {
+    out.push("## Insights", "");
+    findingLines(insights);
     out.push("");
   }
 
@@ -88,18 +117,6 @@ export function analysisToMarkdown(result: AnalysisResult): string {
     if (notes.length > 0) {
       out.push("");
       for (const r of notes) out.push(`- ${r.label}: ${r.note ?? ""}`);
-    }
-    out.push("");
-  }
-
-  out.push("## Missing information", "");
-  if (result.missing.length === 0) {
-    out.push("_Nothing reported missing._", "");
-  } else {
-    for (const m of result.missing) {
-      const where = m.expectedIn ? ` (expected in ${m.expectedIn})` : "";
-      out.push(`- **${m.item.trim()}**${where}: ${m.reason.trim()}`);
-      out.push(...sourceLines(m.sources, "  "));
     }
     out.push("");
   }
