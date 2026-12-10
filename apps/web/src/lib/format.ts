@@ -1,0 +1,142 @@
+import type {
+  ComparisonStatus,
+  DocumentFormat,
+  DocumentSummary,
+  FindingCategory,
+  FindingKind,
+  ProviderName,
+  RejectionCode,
+  Severity,
+} from "@docbench/shared";
+
+/** Shorten a file name in the middle, keeping the start and the extension. */
+export function truncateMiddle(name: string, max = 30): string {
+  if (name.length <= max) return name;
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 && name.length - dot <= 6 ? name.slice(dot) : "";
+  const base = ext ? name.slice(0, dot) : name;
+  const keep = max - ext.length - 1;
+  if (keep < 6) return `${name.slice(0, max - 1)}…`;
+  const head = Math.ceil(keep * 0.65);
+  const tail = keep - head;
+  return `${base.slice(0, head)}…${tail > 0 ? base.slice(-tail) : ""}${ext}`;
+}
+
+const numberFmt = new Intl.NumberFormat("en-IN");
+export function formatNumber(n: number): string {
+  return numberFmt.format(n);
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function formatDuration(ms: number): string {
+  if (ms < 1000) return `${ms} ms`;
+  const s = ms / 1000;
+  if (s < 60) return `${s.toFixed(s < 10 ? 1 : 0)} s`;
+  const m = Math.floor(s / 60);
+  return `${m} min ${Math.round(s % 60)} s`;
+}
+
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function formatRelative(iso: string, now = Date.now()): string {
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return iso;
+  const diff = Math.max(0, now - t) / 1000;
+  if (diff < 45) return "just now";
+  if (diff < 3600) return `${Math.round(diff / 60)} min ago`;
+  if (diff < 86400) return `${Math.round(diff / 3600)} h ago`;
+  return formatDateTime(iso);
+}
+
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${formatNumber(n)} ${n === 1 ? one : many}`;
+}
+
+export const FORMAT_LABEL: Record<DocumentFormat, string> = {
+  pdf: "PDF",
+  txt: "TXT",
+  md: "MD",
+  csv: "CSV",
+  png: "PNG",
+  jpg: "JPG",
+};
+
+/** Short structural description: "2 pages", "9 rows", "OCR". */
+export function documentShape(doc: Pick<DocumentSummary, "format" | "pageCount">): string | null {
+  switch (doc.format) {
+    case "pdf":
+      return plural(doc.pageCount, "page");
+    case "csv":
+      return doc.pageCount > 0 ? plural(doc.pageCount, "row") : null;
+    case "png":
+    case "jpg":
+      return "OCR";
+    default:
+      return null;
+  }
+}
+
+export const SEVERITY_LABEL: Record<Severity, string> = {
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+  info: "Info",
+};
+
+export const SEVERITY_ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2, info: 3 };
+
+export const CATEGORY_LABEL: Record<FindingCategory, string> = {
+  discrepancy: "Discrepancy",
+  missing: "Missing",
+  risk: "Risk",
+  insight: "Insight",
+  match: "Match",
+};
+
+export const KIND_LABEL: Record<FindingKind, string> = {
+  extracted_fact: "Fact",
+  ai_interpretation: "Interpretation",
+};
+
+export const STATUS_LABEL: Record<ComparisonStatus, string> = {
+  match: "Match",
+  mismatch: "Mismatch",
+  partial: "Partial",
+  single_source: "Single source",
+};
+
+export function providerLabel(provider: ProviderName, model: string): string {
+  return provider === "openai" ? `OpenAI · ${model}` : "Mock analyst (no API key)";
+}
+
+/** Human explanation per rejection code; the server message is shown underneath when it adds detail. */
+export const REJECTION_TEXT: Record<RejectionCode, string> = {
+  EMPTY_FILE: "The file is empty (0 bytes).",
+  FILE_TOO_LARGE: "The file is larger than the upload limit.",
+  TOO_MANY_FILES: "Too many files in one upload.",
+  UNSUPPORTED_TYPE: "This file type isn't supported.",
+  TYPE_MISMATCH: "The contents don't match the file extension.",
+  UNREADABLE: "The file is damaged or couldn't be parsed.",
+  NO_TEXT: "No readable text was found in this file.",
+};
+
+export function fileExtension(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot >= 0 ? name.slice(dot).toLowerCase() : "";
+}
+
+export const SEVERITIES_SORTED: readonly Severity[] = ["high", "medium", "low", "info"];
