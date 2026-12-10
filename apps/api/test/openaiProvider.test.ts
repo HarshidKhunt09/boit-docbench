@@ -1,8 +1,9 @@
+import OpenAI from "openai";
 import { describe, expect, it, vi } from "vitest";
 import { buildCrossDocumentUserPrompt, buildPerDocumentUserPrompt } from "../src/analysis/prompts.js";
 import { CROSS_DOCUMENT_JSON_SCHEMA, PER_DOCUMENT_JSON_SCHEMA } from "../src/analysis/providers/jsonSchemas.js";
 import { OpenAiProvider, type ChatCompletionsClient } from "../src/analysis/providers/openai.js";
-import type { PerDocumentInput } from "../src/analysis/providers/types.js";
+import { CrossDocumentOutputSchema, PerDocumentOutputSchema, type PerDocumentInput } from "../src/analysis/providers/types.js";
 import { AppError } from "../src/lib/errors.js";
 
 const input: PerDocumentInput = {
@@ -48,6 +49,52 @@ describe("OpenAiProvider", () => {
     expect(err).toBeInstanceOf(AppError);
     expect((err as AppError).code).toBe("AI_PROVIDER_ERROR");
     expect(client.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("OpenAiProvider retries and limits", () => {
+  it("retries a transient provider error once, and only once", async () => {
+    const serverError = () => Promise.reject(new OpenAI.InternalServerError(503, undefined, "overloaded", new Headers()));
+    const ok = fakeClient(serverError, async () => reply(valid));
+    await expect(new OpenAiProvider(ok, "m").analyseDocument(input)).resolves.toMatchObject({ summary: "A form." });
+    expect(ok.create).toHaveBeenCalledTimes(2);
+
+    const failing = fakeClient(serverError, serverError, serverError);
+    await expect(new OpenAiProvider(failing, "m").analyseDocument(input)).rejects.toMatchObject({ code: "AI_PROVIDER_ERROR" });
+    expect(failing.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a rejected API key and passes the abort signal through", async () => {
+    const client = fakeClient(async () => Promise.reject(new OpenAI.AuthenticationError(401, undefined, "bad key", new Headers())));
+    const controller = new AbortController();
+    await expect(new OpenAiProvider(client, "m").analyseDocument(input, { signal: controller.signal })).rejects.toMatchObject({
+      code: "AI_PROVIDER_ERROR",
+      message: expect.stringContaining("API key"),
+    });
+    expect(client.create).toHaveBeenCalledTimes(1);
+    expect(client.create.mock.calls[0]![1]).toEqual({ signal: controller.signal });
+  });
+
+  it("cuts over-long but valid output to size instead of rejecting it", () => {
+    const fact = { field: "x".repeat(120), label: "L".repeat(500), value: "v", quote: "q".repeat(5000), locator: "p.1", period: null };
+    const out = PerDocumentOutputSchema.parse({ summary: "s".repeat(10_000), facts: Array.from({ length: 250 }, () => fact) });
+    expect(out.summary).toHaveLength(4000);
+    expect(out.facts).toHaveLength(200);
+    expect(out.facts[0]).toMatchObject({ field: "x".repeat(80), label: "L".repeat(200) });
+    expect(out.facts[0]!.quote).toHaveLength(2000);
+    const cross = CrossDocumentOutputSchema.parse({
+      summary: "ok",
+      findings: Array.from({ length: 120 }, () => ({
+        category: "risk", severity: "high", kind: "ai_interpretation", title: "T".repeat(400), detail: "d", confidence: 1.4,
+        sources: Array.from({ length: 30 }, () => ({ documentId: "a", locator: "p.1", quote: "q" })),
+      })),
+      comparison: [],
+      missing: [],
+    });
+    expect(cross.findings).toHaveLength(100);
+    expect(cross.findings[0]!.title).toHaveLength(300);
+    expect(cross.findings[0]!.confidence).toBe(1);
+    expect(cross.findings[0]!.sources).toHaveLength(20);
   });
 });
 

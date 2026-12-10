@@ -12,7 +12,9 @@ import {
 import type { AnalysisRepo, DocumentRepo } from "../db/repositories.js";
 import { AppError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
-import type { LlmProvider, RawSource } from "./providers/types.js";
+import { mapSettled } from "../lib/concurrency.js";
+import { logger } from "../lib/logger.js";
+import type { CrossDocumentOutput, LlmProvider, RawSource } from "./providers/types.js";
 import type { PerDocumentOutput } from "./providers/types.js";
 import { withPeriod } from "./periods.js";
 import { withRuleChecks } from "./ruleChecks.js";
@@ -24,7 +26,17 @@ export interface PipelineDeps {
   analyses: AnalysisRepo;
   provider: LlmProvider;
   maxDocChars: number;
+  /** Deadline for the whole analysis (all model calls), in milliseconds. */
+  analysisTimeoutMs: number;
+  /** Per-document model calls running at the same time. */
+  concurrency: number;
 }
+
+const deadlineError = (ms: number): AppError =>
+  new AppError("AI_PROVIDER_ERROR", `The analysis did not finish within ${Math.round(ms / 1000)} seconds. Try fewer or shorter documents.`);
+
+const reasonOf = (err: unknown): string =>
+  err instanceof AppError ? err.message : err instanceof Error && err.message ? err.message : "unknown error";
 
 const INTERPRETED_CATEGORIES = new Set<Finding["category"]>(["discrepancy", "risk", "insight"]);
 
@@ -37,7 +49,7 @@ export function interpretedKind(category: Finding["category"], sources: SourceRe
   return documents.size > 1 || INTERPRETED_CATEGORIES.has(category) ? "ai_interpretation" : null;
 }
 
-/** load -> select context -> per-document pass (parallel) -> cross-document pass (facts only) -> verify -> persist. */
+/** load -> select context -> per-document pass (bounded parallel) -> cross-document pass (facts only) -> verify -> persist. */
 export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisRequest): Promise<AnalysisResult> {
   const started = Date.now();
   const { instruction } = request;
@@ -64,17 +76,32 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
 
   const analysisId = newId("ana");
   try {
-    // 3. per-document pass
-    const perDocOutputs = await Promise.all(
-      documents.map((d, i) =>
-        deps.provider.analyseDocument({
+    // 3. per-document pass: bounded concurrency; one failed document does not fail the analysis
+    const signal = AbortSignal.timeout(deps.analysisTimeoutMs);
+    const settled = await mapSettled(documents, deps.concurrency, (d, i) =>
+      deps.provider.analyseDocument(
+        {
           instruction,
           document: { id: d.id, name: d.originalName, format: d.format },
           sections: contexts[i]!.sections,
           truncated: contexts[i]!.truncated,
-        }),
+        },
+        { signal },
       ),
     );
+    if (signal.aborted) throw deadlineError(deps.analysisTimeoutMs);
+    const failures = settled.flatMap((r) => (r.status === "rejected" ? [r.reason as unknown] : []));
+    if (failures.length === documents.length) {
+      const first = failures[0];
+      throw first instanceof AppError ? first : new AppError("AI_PROVIDER_ERROR", "The AI provider could not analyse any document.", { cause: first });
+    }
+    const perDocOutputs: PerDocumentOutput[] = settled.map((r, i) => {
+      if (r.status === "fulfilled") return r.value;
+      const name = documents[i]!.originalName;
+      logger.warn("per-document analysis failed", { document: documents[i]!.id, error: reasonOf(r.reason) });
+      warnings.push(`${name}: could not be analysed (${reasonOf(r.reason)}); it is left out of the cross-document checks.`);
+      return { summary: "This document could not be analysed.", facts: [] };
+    });
 
     // verifier over each document's full stored text (used for periods below and step 5)
     const segmentsById = new Map(documents.map((d) => [d.id, deps.documents.segments(d.id)]));
@@ -99,7 +126,13 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
         facts: perDocRaw[i]!.facts,
       })),
     };
-    const llmCross = await deps.provider.analyseAcrossDocuments(crossInput);
+    let llmCross: CrossDocumentOutput;
+    try {
+      llmCross = await deps.provider.analyseAcrossDocuments(crossInput, { signal });
+    } catch (err) {
+      if (signal.aborted) throw deadlineError(deps.analysisTimeoutMs);
+      throw err;
+    }
     // the mock already is the rule engine; for LLMs the rules act as a safety net
     const cross = deps.provider.name === "mock" ? llmCross : withRuleChecks(crossInput, llmCross);
 

@@ -8,29 +8,35 @@ import {
   type ProviderName,
 } from "@docbench/shared";
 
-/* Raw provider output. The pipeline adds ids, document names and verification afterwards. */
+/* Raw provider output. The pipeline adds ids, document names and verification afterwards.
+   Over-long strings and lists are cut to size instead of rejected: a valid but verbose answer
+   must not fail the whole analysis. */
+
+const text = (max: number) => z.string().transform((s) => (s.length > max ? s.slice(0, max) : s));
+const list = <T extends z.ZodType>(item: T, max: number) => z.array(item).transform((a) => a.slice(0, max));
+const unit = z.number().transform((n) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0));
 
 export const RawFactSchema = z.object({
-  field: z.string().min(1).max(80),
-  label: z.string().max(200),
-  value: z.string().max(2000),
-  quote: z.string().max(2000),
-  locator: z.string().max(100),
+  field: z.string().min(1).transform((s) => s.slice(0, 80)),
+  label: text(200),
+  value: text(2000),
+  quote: text(2000),
+  locator: text(100),
   /** Fiscal period the value refers to (e.g. "FY2025-26"); null/absent when not period-based. */
-  period: z.string().max(40).nullish(),
+  period: text(40).nullish(),
 });
 export type RawFact = z.infer<typeof RawFactSchema>;
 
 export const PerDocumentOutputSchema = z.object({
-  summary: z.string().max(4000),
-  facts: z.array(RawFactSchema).max(200),
+  summary: text(4000),
+  facts: list(RawFactSchema, 200),
 });
 export type PerDocumentOutput = z.infer<typeof PerDocumentOutputSchema>;
 
 export const RawSourceSchema = z.object({
   documentId: z.string(),
-  locator: z.string().max(100),
-  quote: z.string().max(2000),
+  locator: text(100),
+  quote: text(2000),
 });
 export type RawSource = z.infer<typeof RawSourceSchema>;
 
@@ -38,10 +44,10 @@ export const RawFindingSchema = z.object({
   category: FindingCategorySchema,
   severity: SeveritySchema,
   kind: FindingKindSchema,
-  title: z.string().min(1).max(300),
-  detail: z.string().max(4000),
-  confidence: z.number().min(0).max(1),
-  sources: z.array(RawSourceSchema).max(20),
+  title: z.string().min(1).transform((s) => s.slice(0, 300)),
+  detail: text(4000),
+  confidence: unit,
+  sources: list(RawSourceSchema, 20),
   /**
    * Internal, set by the rule engine only: what the finding is about (a canonical field such as
    * "net_profit", or "missing:<item>"). Used to merge rule and model findings; never sent to a model.
@@ -51,34 +57,35 @@ export const RawFindingSchema = z.object({
 export type RawFinding = z.infer<typeof RawFindingSchema>;
 
 export const RawComparisonRowSchema = z.object({
-  field: z.string(),
-  label: z.string(),
+  field: text(80),
+  label: text(200),
   status: ComparisonStatusSchema,
-  cells: z.array(
+  cells: list(
     z.object({
       documentId: z.string(),
-      value: z.string().nullable(),
-      quote: z.string().nullable(),
-      locator: z.string().nullable(),
+      value: text(2000).nullable(),
+      quote: text(2000).nullable(),
+      locator: text(100).nullable(),
     }),
+    50,
   ),
-  note: z.string().nullable(),
+  note: text(1000).nullable(),
 });
 export type RawComparisonRow = z.infer<typeof RawComparisonRowSchema>;
 
 export const RawMissingSchema = z.object({
-  item: z.string().min(1),
-  reason: z.string(),
-  expectedIn: z.string().nullable(),
-  sources: z.array(RawSourceSchema).max(20),
+  item: z.string().min(1).transform((s) => s.slice(0, 300)),
+  reason: text(2000),
+  expectedIn: text(300).nullable(),
+  sources: list(RawSourceSchema, 20),
 });
 export type RawMissing = z.infer<typeof RawMissingSchema>;
 
 export const CrossDocumentOutputSchema = z.object({
-  summary: z.string().max(6000),
-  findings: z.array(RawFindingSchema).max(100),
-  comparison: z.array(RawComparisonRowSchema).max(100),
-  missing: z.array(RawMissingSchema).max(50),
+  summary: text(6000),
+  findings: list(RawFindingSchema, 100),
+  comparison: list(RawComparisonRowSchema, 100),
+  missing: list(RawMissingSchema, 50),
 });
 export type CrossDocumentOutput = z.infer<typeof CrossDocumentOutputSchema>;
 
@@ -109,9 +116,14 @@ export interface CrossDocumentInput {
   documents: Array<DocumentRef & { summary: string; facts: RawFact[] }>;
 }
 
+export interface CallOptions {
+  /** Aborted when the analysis deadline passes; providers should stop work and reject. */
+  signal?: AbortSignal;
+}
+
 export interface LlmProvider {
   readonly name: ProviderName;
   readonly model: string;
-  analyseDocument(input: PerDocumentInput): Promise<PerDocumentOutput>;
-  analyseAcrossDocuments(input: CrossDocumentInput): Promise<CrossDocumentOutput>;
+  analyseDocument(input: PerDocumentInput, options?: CallOptions): Promise<PerDocumentOutput>;
+  analyseAcrossDocuments(input: CrossDocumentInput, options?: CallOptions): Promise<CrossDocumentOutput>;
 }

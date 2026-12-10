@@ -17,6 +17,8 @@ const ConfigSchema = z.object({
   tessdataDir: z.string().min(1).default(path.join(API_ROOT, "data", "tessdata")),
   ocrTimeoutMs: z.coerce.number().int().positive().default(60_000),
   aiTimeoutMs: z.coerce.number().int().positive().default(60_000),
+  analysisTimeoutMs: z.coerce.number().int().positive().default(120_000),
+  aiConcurrency: z.coerce.number().int().min(1).max(10).default(3),
   analysisRateLimitPerMinute: z.coerce.number().int().positive().default(20),
 });
 
@@ -38,6 +40,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     tessdataDir: empty(env.TESSDATA_DIR),
     ocrTimeoutMs: empty(env.OCR_TIMEOUT_MS),
     aiTimeoutMs: empty(env.AI_TIMEOUT_MS),
+    analysisTimeoutMs: empty(env.ANALYSIS_TIMEOUT_MS),
+    aiConcurrency: empty(env.AI_CONCURRENCY),
     analysisRateLimitPerMinute: empty(env.ANALYSIS_RATE_LIMIT),
   });
   if (!parsed.success) {

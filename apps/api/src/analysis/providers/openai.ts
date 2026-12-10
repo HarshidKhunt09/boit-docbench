@@ -12,24 +12,42 @@ import { CROSS_DOCUMENT_JSON_SCHEMA, PER_DOCUMENT_JSON_SCHEMA } from "./jsonSche
 import {
   CrossDocumentOutputSchema,
   PerDocumentOutputSchema,
+  type CallOptions,
+  type CrossDocumentInput,
   type CrossDocumentOutput,
   type LlmProvider,
+  type PerDocumentInput,
   type PerDocumentOutput,
 } from "./types.js";
 
 /** The slice of the OpenAI client we use; lets tests inject a fake. */
 export interface ChatCompletionsClient {
-  create(params: {
-    model: string;
-    temperature: number;
-    messages: Array<{ role: "system" | "user"; content: string }>;
-    response_format: { type: "json_schema"; json_schema: { name: string; strict: true; schema: Record<string, unknown> } };
-  }): Promise<{ choices: Array<{ message: { content: string | null; refusal?: string | null } }> }>;
+  create(
+    params: {
+      model: string;
+      temperature: number;
+      messages: Array<{ role: "system" | "user"; content: string }>;
+      response_format: { type: "json_schema"; json_schema: { name: string; strict: true; schema: Record<string, unknown> } };
+    },
+    options?: { signal?: AbortSignal },
+  ): Promise<{ choices: Array<{ message: { content: string | null; refusal?: string | null } }> }>;
 }
 
+/** SDK retries are off: the provider retries once itself, so one call never turns into four. */
 export function createOpenAiClient(apiKey: string, timeoutMs: number): ChatCompletionsClient {
-  const client = new OpenAI({ apiKey, timeout: timeoutMs, maxRetries: 1 });
-  return { create: (params) => client.chat.completions.create(params) };
+  const client = new OpenAI({ apiKey, timeout: timeoutMs, maxRetries: 0 });
+  return { create: (params, options) => client.chat.completions.create(params, { signal: options?.signal }) };
+}
+
+/** Timeouts, dropped connections, rate limits and server errors are worth one more try. */
+function isTransient(err: unknown): boolean {
+  if (err instanceof OpenAI.APIUserAbortError) return false;
+  if (err instanceof OpenAI.APIConnectionError) return true; // includes APIConnectionTimeoutError
+  if (err instanceof OpenAI.APIError) {
+    const status = err.status ?? 0;
+    return status === 408 || status === 409 || status === 429 || status >= 500;
+  }
+  return false;
 }
 
 class InvalidOutput extends Error {}
@@ -42,52 +60,65 @@ export class OpenAiProvider implements LlmProvider {
     readonly model: string,
   ) {}
 
-  analyseDocument(input: Parameters<LlmProvider["analyseDocument"]>[0]): Promise<PerDocumentOutput> {
+  analyseDocument(input: PerDocumentInput, options: CallOptions = {}): Promise<PerDocumentOutput> {
     return this.complete(
       "per_document_facts",
       PER_DOCUMENT_JSON_SCHEMA,
       PerDocumentOutputSchema,
       PER_DOCUMENT_SYSTEM_PROMPT,
       buildPerDocumentUserPrompt(input),
+      options.signal,
     );
   }
 
-  analyseAcrossDocuments(input: Parameters<LlmProvider["analyseAcrossDocuments"]>[0]): Promise<CrossDocumentOutput> {
+  analyseAcrossDocuments(input: CrossDocumentInput, options: CallOptions = {}): Promise<CrossDocumentOutput> {
     return this.complete(
       "cross_document_analysis",
       CROSS_DOCUMENT_JSON_SCHEMA,
       CrossDocumentOutputSchema,
       CROSS_DOCUMENT_SYSTEM_PROMPT,
       buildCrossDocumentUserPrompt(input),
+      options.signal,
     );
   }
 
-  /** One call + one retry when the output does not parse or fails schema validation. */
+  /**
+   * At most two calls: the second only when the first returned output that does not parse or fails
+   * schema validation, or failed with a transient error (timeout, connection, 429, 5xx).
+   */
   private async complete<T>(
     name: string,
     jsonSchema: Record<string, unknown>,
     schema: z.ZodType<T>,
     system: string,
     user: string,
+    signal: AbortSignal | undefined,
   ): Promise<T> {
     let lastProblem = "";
     for (let attempt = 1; attempt <= 2; attempt++) {
       let content: string | null;
       try {
-        const res = await this.client.create({
-          model: this.model,
-          temperature: 0,
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: user },
-          ],
-          response_format: { type: "json_schema", json_schema: { name, strict: true, schema: jsonSchema } },
-        });
+        const res = await this.client.create(
+          {
+            model: this.model,
+            temperature: 0,
+            messages: [
+              { role: "system", content: system },
+              { role: "user", content: user },
+            ],
+            response_format: { type: "json_schema", json_schema: { name, strict: true, schema: jsonSchema } },
+          },
+          { signal },
+        );
         const message = res.choices[0]?.message;
         if (message?.refusal) throw new AppError("AI_PROVIDER_ERROR", "The AI model declined to analyse these documents.");
         content = message?.content ?? null;
       } catch (err) {
         if (err instanceof AppError) throw err;
+        if (attempt === 1 && !signal?.aborted && isTransient(err)) {
+          logger.warn("AI provider call failed, retrying once", { step: name, error: err instanceof Error ? err.message : String(err) });
+          continue;
+        }
         throw providerError(err);
       }
       try {

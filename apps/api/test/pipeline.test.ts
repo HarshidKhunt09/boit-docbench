@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
-import type { SourceRef } from "@docbench/shared";
+import { AnalysisResultSchema, type SourceRef } from "@docbench/shared";
 import { interpretedKind } from "../src/analysis/pipeline.js";
 import { MockProvider } from "../src/analysis/providers/mock.js";
-import { buildTestApp, offlineOcr, samplePath } from "./helpers.js";
+import type { CallOptions, PerDocumentInput } from "../src/analysis/providers/types.js";
+import { mapSettled } from "../src/lib/concurrency.js";
+import { AppError } from "../src/lib/errors.js";
+import { buildTestApp, offlineOcr, samplePath, type TestApp } from "./helpers.js";
 
 const src = (documentId: string): SourceRef => ({ documentId, documentName: `${documentId}.txt`, locator: "line 1", quote: "q", verified: true });
 
@@ -43,6 +46,84 @@ describe("documents deleted while an analysis runs", () => {
       const again = await request(t.app).get(`/api/analyses/${res.body.id as string}`);
       expect(again.status).toBe(200);
       expect(again.body.documents).toHaveLength(2);
+    } finally {
+      await t.close();
+    }
+  });
+});
+
+describe("bounded per-document concurrency", () => {
+  it("runs at most `limit` calls at once and keeps every result in order", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const results = await mapSettled([1, 2, 3, 4, 5, 6, 7], 3, async (n) => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight--;
+      if (n === 4) throw new Error("boom");
+      return n * 10;
+    });
+    expect(peak).toBe(3);
+    expect(results.map((r) => (r.status === "fulfilled" ? r.value : "x"))).toEqual([10, 20, 30, "x", 50, 60, 70]);
+  });
+});
+
+describe("provider failures and the analysis deadline", () => {
+  const upload = async (t: TestApp): Promise<string[]> => {
+    const up = await request(t.app)
+      .post("/api/documents")
+      .attach("files", samplePath("valid/01-loan-application-form.pdf"))
+      .attach("files", samplePath("valid/02-trade-licence.txt"));
+    return (up.body.accepted as Array<{ id: string }>).map((d) => d.id);
+  };
+
+  class FlakyProvider extends MockProvider {
+    constructor(private readonly failFor: (name: string) => boolean) {
+      super();
+    }
+    override async analyseDocument(input: PerDocumentInput, options?: CallOptions) {
+      if (this.failFor(input.document.name)) throw new AppError("AI_INVALID_OUTPUT", "The AI model returned unusable output.");
+      return super.analyseDocument(input, options);
+    }
+  }
+
+  it("keeps going when one document fails, with a warning and no facts for it", async () => {
+    const t = buildTestApp({ provider: new FlakyProvider((n) => n.endsWith(".txt")), ocr: offlineOcr });
+    try {
+      const res = await request(t.app).post("/api/analyses").send({ instruction: "Identify inconsistencies", documentIds: await upload(t) });
+      expect(res.status).toBe(201);
+      const result = AnalysisResultSchema.parse(res.body);
+      expect(result.warnings.some((w) => w.startsWith("02-trade-licence.txt: could not be analysed"))).toBe(true);
+      expect(result.perDocument.find((p) => p.documentName === "02-trade-licence.txt")!.facts).toEqual([]);
+      expect(result.perDocument.find((p) => p.documentName === "01-loan-application-form.pdf")!.facts.length).toBeGreaterThan(5);
+    } finally {
+      await t.close();
+    }
+  });
+
+  it("fails with an AI error when every document fails", async () => {
+    const t = buildTestApp({ provider: new FlakyProvider(() => true), ocr: offlineOcr });
+    try {
+      const res = await request(t.app).post("/api/analyses").send({ instruction: "Identify inconsistencies", documentIds: await upload(t) });
+      expect(res.status).toBe(502);
+      expect(res.body.error.code).toBe("AI_INVALID_OUTPUT");
+    } finally {
+      await t.close();
+    }
+  });
+
+  it("stops at the overall deadline", async () => {
+    class SlowProvider extends MockProvider {
+      override analyseDocument(_input: PerDocumentInput, options?: CallOptions): Promise<never> {
+        return new Promise((_resolve, reject) => options?.signal?.addEventListener("abort", () => reject(options.signal!.reason)));
+      }
+    }
+    const t = buildTestApp({ provider: new SlowProvider(), ocr: offlineOcr, config: { analysisTimeoutMs: 50 } });
+    try {
+      const res = await request(t.app).post("/api/analyses").send({ instruction: "Identify inconsistencies", documentIds: await upload(t) });
+      expect(res.status).toBe(502);
+      expect(res.body.error).toMatchObject({ code: "AI_PROVIDER_ERROR", message: expect.stringContaining("did not finish") });
     } finally {
       await t.close();
     }

@@ -48,6 +48,8 @@ export function createApp(deps: AppDeps): Express {
       analyses,
       provider: deps.provider,
       maxDocChars: config.maxDocChars,
+      analysisTimeoutMs: config.analysisTimeoutMs,
+      concurrency: config.aiConcurrency,
       rateLimitPerMinute: config.analysisRateLimitPerMinute,
     }),
   );
