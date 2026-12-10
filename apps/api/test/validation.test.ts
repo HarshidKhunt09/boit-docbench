@@ -13,6 +13,9 @@ const TEN_MB = 10 * 1024 * 1024;
 describe("sanitizeFileName", () => {
   it("strips paths, including percent-encoded traversal", () => {
     expect(sanitizeFileName("..%2F..%2Fetc%2Fpasswd.txt")).toBe("passwd.txt");
+    expect(sanitizeFileName("report%252Ffinal.pdf")).toBe("report%2Ffinal.pdf");
+    expect(sanitizeFileName("Q3%20results%.pdf")).toBe("Q3%20results%.pdf");
+    expect(sanitizeFileName("Q3%20results.pdf")).toBe("Q3 results.pdf");
     expect(sanitizeFileName("../../etc/passwd")).toBe("passwd");
     expect(sanitizeFileName("C:\\Users\\x\\report.pdf")).toBe("report.pdf");
   });

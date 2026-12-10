@@ -20,19 +20,16 @@ export class RejectionError extends Error {
 }
 
 /**
- * Make an uploaded filename safe to display: decode percent-escapes, drop any path,
+ * Make an uploaded filename safe to display: decode percent-escapes (once), drop any path,
  * strip control and reserved characters, cap the length (keeping the extension).
  */
 export function sanitizeFileName(raw: string): string {
-  let name = raw;
-  for (let i = 0; i < 2; i++) {
-    try {
-      const decoded = decodeURIComponent(name);
-      if (decoded === name) break;
-      name = decoded;
-    } catch {
-      break;
-    }
+  // decode once: a literal "%2F" left after one pass is part of the real name, not an escape
+  let name: string;
+  try {
+    name = decodeURIComponent(raw);
+  } catch {
+    name = raw;
   }
   name = name.replaceAll("\\", "/");
   name = name.slice(name.lastIndexOf("/") + 1);
