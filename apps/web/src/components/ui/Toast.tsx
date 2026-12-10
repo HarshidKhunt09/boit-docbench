@@ -30,9 +30,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toast && (
           <div key={toast.id} className={`toast toast--${toast.variant}`}>
             {toast.variant === "error" ? (
-              <AlertCircle size={14} className="toast__icon" aria-hidden />
+              <AlertCircle size={16} strokeWidth={2} className="toast__icon" aria-hidden />
             ) : (
-              <Check size={14} className="toast__icon" aria-hidden />
+              <Check size={16} strokeWidth={2} className="toast__icon" aria-hidden />
             )}
             {toast.variant === "error" && <span className="visually-hidden">Error: </span>}
             {toast.message}

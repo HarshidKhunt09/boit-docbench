@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { AlertTriangle, Check, Sparkles } from "lucide-react";
 import type { FindingKind } from "@docbench/shared";
 
-export type TagTone = "neutral" | "red" | "amber" | "green" | "slate" | "teal";
+export type TagTone = "neutral" | "fact" | "red" | "amber" | "green" | "slate" | "teal";
 
 export function Tag({
   tone = "neutral",
@@ -24,12 +24,12 @@ export function Tag({
 
 export function KindTag({ kind }: { kind: FindingKind }) {
   return kind === "extracted_fact" ? (
-    <Tag title="Stated in a cited document and checked against its text">
-      <Check size={11} strokeWidth={2.5} aria-hidden /> Fact
+    <Tag tone="fact" title="Stated in a cited document and checked against its text">
+      <Check size={12} strokeWidth={2.25} aria-hidden /> Fact
     </Tag>
   ) : (
     <Tag dashed title="A conclusion drawn by comparing the cited facts, such as a mismatch across documents">
-      <Sparkles size={11} aria-hidden /> Interpretation
+      <Sparkles size={12} strokeWidth={1.75} aria-hidden /> Interpretation
     </Tag>
   );
 }
@@ -37,7 +37,7 @@ export function KindTag({ kind }: { kind: FindingKind }) {
 export function UnverifiedTag() {
   return (
     <Tag tone="amber" title="This quote was not found in the stored document text">
-      <AlertTriangle size={11} aria-hidden /> Unverified quote
+      <AlertTriangle size={12} strokeWidth={2} aria-hidden /> Unverified quote
     </Tag>
   );
 }
