@@ -32,8 +32,7 @@ export function withRuleChecks(input: CrossDocumentInput, llm: CrossDocumentOutp
     return llmSources.some((set) => keys.filter((k) => set.has(k)).length >= needed);
   };
   const extraFindings = rules.findings
-    .filter((f) => f.category !== "insight" && f.category !== "match" && !covered(f.sources))
-    .map((f) => ({ ...f, detail: `${f.detail} (Added by the deterministic rule check.)` }));
+    .filter((f) => f.category !== "insight" && f.category !== "match" && !covered(f.sources));
 
   const llmFields = new Set(llm.comparison.map((r) => r.field));
   const llmItems = llm.missing.map((m) => itemKey(m.item));
