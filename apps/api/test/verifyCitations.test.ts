@@ -53,4 +53,40 @@ describe("CitationVerifier", () => {
     expect(verifier.verify({ documentId: "doc_unknown", locator: "p.1", quote: "anything" }).verified).toBe(false);
     expect(verifier.verify({ documentId: "doc_pdf", locator: "p.1", quote: " " }).verified).toBe(false);
   });
+
+  it("only matches whole numbers and tokens, never a part of a longer one", () => {
+    const v = new CitationVerifier([
+      { id: "csv", name: "fin.csv", segments: [{ seq: 0, locator: "row 1", text: "metric,value" }, { seq: 1, locator: "row 2", text: "revenue,17500000" }] },
+    ]);
+    expect(v.verify({ documentId: "csv", locator: "row 2", quote: "500000" }).verified).toBe(false);
+    expect(v.verify({ documentId: "csv", locator: "row 2", quote: "17500000" })).toMatchObject({ verified: true, locator: "row 2" });
+    expect(v.verify({ documentId: "doc_pdf", locator: "p.1", quote: "TL-2024-5581" }).verified).toBe(false);
+  });
+
+  it("picks the occurrence at or nearest to the claimed locator when a quote repeats", () => {
+    const v = new CitationVerifier([
+      {
+        id: "csv", name: "fin.csv",
+        segments: [
+          { seq: 0, locator: "row 1", text: "year,metric,value" },
+          { seq: 1, locator: "row 2", text: "FY2024-25,total_debt,1850000" },
+          { seq: 2, locator: "row 3", text: "FY2025-26,revenue,500000" },
+          { seq: 3, locator: "row 4", text: "FY2025-26,total_debt,1850000" },
+        ],
+      },
+      {
+        id: "txt", name: "notes.txt",
+        segments: [
+          { seq: 0, locator: "lines 1–3", text: "Status: pending\nother\nStatus: pending" },
+          { seq: 1, locator: "lines 4–5", text: "x\nStatus: pending" },
+        ],
+      },
+    ]);
+    expect(v.verify({ documentId: "csv", locator: "row 4", quote: "1850000" })).toMatchObject({ verified: true, locator: "row 4" });
+    expect(v.verify({ documentId: "csv", locator: "row 2", quote: "1850000" })).toMatchObject({ verified: true, locator: "row 2" });
+    expect(v.verify({ documentId: "csv", locator: "row 3", quote: "1850000" })).toMatchObject({ verified: true, locator: "row 2" });
+    expect(v.verify({ documentId: "txt", locator: "line 3", quote: "Status: pending" })).toMatchObject({ verified: true, locator: "line 3" });
+    expect(v.verify({ documentId: "txt", locator: "lines 4–5", quote: "Status: pending" })).toMatchObject({ verified: true, locator: "line 5" });
+    expect(v.verify({ documentId: "txt", locator: "unknown", quote: "Status: pending" })).toMatchObject({ verified: true, locator: "line 1" });
+  });
 });
