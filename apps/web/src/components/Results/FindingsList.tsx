@@ -5,6 +5,7 @@ import { KIND_LABEL, SEVERITY_LABEL, SEVERITY_ORDER, SEVERITIES_SORTED } from ".
 import { Dot, KindTag, type TagTone } from "../ui/Tag";
 import { EmptyState } from "../ui/EmptyState";
 import { SourceList } from "./SourceChip";
+import { Prose } from "../ui/Prose";
 
 export const SEVERITY_TONE: Record<Severity, TagTone> = { high: "red", medium: "amber", low: "slate", info: "teal" };
 
@@ -27,7 +28,7 @@ function Detail({ text }: { text: string }) {
   return (
     <>
       <p ref={ref} className={`finding__detail${open ? "" : " is-clamped"}`}>
-        {text}
+        <Prose text={text} />
       </p>
       {(overflows || open) && (
         <button type="button" className="finding__more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -41,14 +42,10 @@ function Detail({ text }: { text: string }) {
 function FindingRow({ finding, onOpen }: { finding: Finding; onOpen: (s: SourceRef) => void }) {
   return (
     <tr>
-      <td className="ft__sev">
-        <span className="sev">
-          <Dot tone={SEVERITY_TONE[finding.severity]} />
-          {SEVERITY_LABEL[finding.severity]}
-        </span>
-      </td>
       <td className="ft__finding">
-        <p className="finding__title">{finding.title}</p>
+        <p className="finding__title">
+          <Prose text={finding.title} />
+        </p>
         {finding.detail && <Detail text={finding.detail} />}
       </td>
       <td className="ft__kind">
@@ -127,17 +124,31 @@ export function FindingsList({ findings, onOpen }: { findings: readonly Finding[
           <table className="table ft">
             <thead>
               <tr>
-                <th scope="col" className="ft__sev">Severity</th>
                 <th scope="col">Finding</th>
                 <th scope="col" className="ft__kind">Kind</th>
                 <th scope="col" className="ft__sources">Sources</th>
               </tr>
             </thead>
-            <tbody>
-              {visible.map((f) => (
-                <FindingRow key={f.id} finding={f} onOpen={onOpen} />
-              ))}
-            </tbody>
+            {SEVERITIES_SORTED.map((s) => {
+              const group = visible.filter((f) => f.severity === s);
+              if (group.length === 0) return null;
+              return (
+                <tbody key={s}>
+                  <tr className="ft__group">
+                    <th scope="colgroup" colSpan={3}>
+                      <span className="sev">
+                        <Dot tone={SEVERITY_TONE[s]} />
+                        {SEVERITY_LABEL[s]}
+                        <span className="sev__n num">{group.length}</span>
+                      </span>
+                    </th>
+                  </tr>
+                  {group.map((f) => (
+                    <FindingRow key={f.id} finding={f} onOpen={onOpen} />
+                  ))}
+                </tbody>
+              );
+            })}
           </table>
         </div>
       )}

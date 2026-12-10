@@ -3,7 +3,6 @@ import type { AnalysisResult, SourceRef } from "@docbench/shared";
 import { AlertTriangle, ChevronDown, RotateCw } from "lucide-react";
 import { formatDuration, formatNumber, plural, providerLabel } from "../../lib/format";
 import { Tabs, type TabDef } from "../ui/Tabs";
-import { KindTag } from "../ui/Tag";
 import { CopyMenu } from "./CopyMenu";
 import { SummaryView } from "./SummaryView";
 import { FindingsList } from "./FindingsList";
@@ -111,17 +110,6 @@ export function ResultsView({
           <Warnings warnings={result.warnings} />
         </div>
       )}
-      <p className="legend" aria-label="Legend">
-        <span>
-          <KindTag kind="extracted_fact" /> Stated in a document, quote checked
-        </span>
-        <span className="legend__sep" aria-hidden>
-          ·
-        </span>
-        <span>
-          <KindTag kind="ai_interpretation" /> Reasoned across documents
-        </span>
-      </p>
       <div className="results__tabs">
         <Tabs tabs={tabs} active={tab} onChange={setTab} idPrefix="results" label="Result views" />
       </div>

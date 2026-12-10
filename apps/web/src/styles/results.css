@@ -1,4 +1,4 @@
-/* Results: header, legend, tabs and the five result views. Spec: docs/DESIGN-SYSTEM.md. */
+/* Results: header, tabs and the five result views. Spec: docs/DESIGN-SYSTEM.md. */
 
 /* ================================================================== */
 /* Card shell                                                         */
@@ -46,14 +46,6 @@
 .run-warn__list li { position: relative; overflow-wrap: anywhere; }
 .run-warn__list li::before { content: ""; position: absolute; left: -12px; top: 7px; width: 4px; height: 4px; border-radius: 50%; background: var(--warn-dot); }
 
-/* Legend: one quiet line. */
-.legend {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; padding: 12px 20px 0;
-  color: var(--subtle); font-size: var(--fs-13); line-height: 18px;
-}
-.legend > span { display: inline-flex; align-items: center; gap: 8px; }
-.legend__sep { color: var(--deco); padding: 0 4px; }
-
 /* Tabs stick to the top of the scrolling centre pane. */
 .results__tabs { position: sticky; top: 0; z-index: 5; margin-top: 12px; background: var(--bg); }
 .results__tabs .tabs { padding: 0 20px; }
@@ -73,7 +65,10 @@
 /* Source chips                                                       */
 /* ================================================================== */
 .source-list { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.source-list--stacked { flex-direction: column; align-items: flex-start; gap: 4px; }
+.source-list--stacked { flex-direction: column; align-items: stretch; gap: 4px; }
+.source-list--stacked .source { display: flex; width: 100%; }
+.source-list--stacked .source-chip { flex: 1; }
+.source-list--stacked .source-chip__loc { margin-left: auto; }
 .source { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; }
 .source-chip {
   display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 24px; padding: 0 8px;
@@ -106,15 +101,23 @@
 }
 .seg button:hover { color: var(--fg); }
 .seg button[aria-pressed="true"] { background: var(--bg); border-color: var(--border); color: var(--fg); box-shadow: var(--sh-card); }
-.seg__n { color: var(--subtle); font-variant-numeric: tabular-nums; }
+.seg__n { color: var(--label); font-variant-numeric: tabular-nums; }
 
 .ft { table-layout: fixed; }
 .ft tbody td { padding: 16px; }
 .ft tbody tr { height: 56px; }
-.ft__sev { width: 120px; }
+.ft tbody tr.ft__group { height: 36px; }
 .ft__kind { width: 140px; }
-.ft__sources { width: 264px; }
+.ft__sources { width: 300px; }
 .sev { display: inline-flex; align-items: center; gap: 8px; height: 20px; color: var(--fg); font-weight: 500; }
+.sev__n { color: var(--subtle); font-weight: 500; }
+.table.ft .ft__group th {
+  height: 36px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+  font-size: var(--fs-13); line-height: 18px; text-align: left;
+}
+.table.ft tbody + tbody .ft__group th { border-top: 1px solid var(--border); }
+.table.ft tbody tr.ft__group:hover > * { background: var(--surface); }
+.table.ft tbody:not(:last-child) tr:last-child > * { border-bottom: 0; }
 .finding__title { color: var(--fg); font-weight: 500; overflow-wrap: anywhere; }
 .finding__detail { margin-top: 4px; max-width: 72ch; color: var(--fg-2); overflow-wrap: anywhere; }
 .finding__detail.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -132,12 +135,13 @@
   .ft thead { display: none; }
   .ft, .ft tbody, .ft tr, .ft td { display: block; width: auto; }
   .ft tbody tr {
-    display: grid; grid-template-columns: auto 1fr; grid-template-areas: "sev kind" "main main" "src src";
+    display: grid; grid-template-columns: 1fr; grid-template-areas: "main" "kind" "src";
     gap: 8px 12px; height: auto; padding: 16px; border-bottom: 1px solid var(--border);
   }
   .ft tbody tr:last-child { border-bottom: 0; }
   .ft tbody td { padding: 0; border: 0; min-width: 0; }
-  .ft td.ft__sev { grid-area: sev; }
+  .ft tbody tr.ft__group { display: block; padding: 0; height: auto; }
+  .ft tbody tr.ft__group th { display: block; }
   .ft td.ft__kind { grid-area: kind; justify-self: start; }
   .ft td.ft__finding { grid-area: main; }
   .ft td.ft__sources { grid-area: src; }
@@ -276,8 +280,6 @@
 @container results (max-width: 640px) {
   .results__head { flex-direction: column; gap: 12px; padding: 16px 16px 0; }
   .results__warn { padding: 12px 16px 0; }
-  .legend { padding: 12px 16px 0; }
-  .legend > .legend__sep { display: none; }
   .results__tabs .tabs { padding: 0 16px; gap: 20px; }
   .results__panel { padding: 16px; }
   .results__cites { margin-left: 0; }
