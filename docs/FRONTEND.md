@@ -4,73 +4,76 @@ React 19 · Vite · TypeScript (strict) · plain CSS with design tokens (no UI k
 
 ## Look and feel
 
-The product is a **workbench**, not a chat. It looks like a calm, dense, professional analyst tool.
+A calm, monochrome analyst tool. Tokens, type scale, components and rules live in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md): Plus Jakarta Sans, zinc neutrals, an ink primary button, hairline borders, and colour only in small status tags and dots. No coloured left or top stripes, and the AI model name is never shown.
 
-- **Palette:** a warm paper background (`#F6F4EF`), white panels, ink text (`#1C1F24`), and a deep teal primary (`#0F5E5A`). Status colours are used only inside small tags and dots: mismatch red `#B42318`, warning amber `#B54708`, match green `#067647`, info slate.
-- **Type:** "Inter" for the UI, "IBM Plex Mono" for values, quotes and locators. Tabular numbers in tables.
-- **Separation:** 1px neutral borders, 10px radius, soft shadow on floating elements only.
-- **Rule:** no coloured left or top accent stripes on cards. Status is shown with small dots and tags.
-- **Labels:** **FACT** gets a neutral outline tag with a check icon. **INTERPRETATION** gets a dashed outline tag with a spark icon. Unverified citations get an amber "unverified" tag.
+## Layout
 
-## Layout (desktop ≥ 1200px, three panes)
+Two pages behind hash routes (`#/case`, `#/history`) with a navigation sidebar. No router dependency.
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│ DocBench · Multi-document workbench     provider: openai ● | History │
-├───────────────┬─────────────────────────────────────┬────────────────┤
-│ CASE DOCUMENTS│ INSTRUCTION                         │ SOURCE VIEWER  │
-│ [drop zone]   │ [textarea]                          │ doc name       │
-│ ☑ form.pdf    │ chips: Compare all · Inconsistencies│ p.1 … p.2      │
-│   PDF·2p·Ready│  · Dates & obligations · Financials │ text with      │
-│ ☑ licence.txt │ [Analyse ▸]  3 docs selected        │ <mark>quote    │
-│ ✕ fake.pdf    │─────────────────────────────────────│ </mark>        │
-│   Rejected:   │ Tabs: Summary | Discrepancies (8) | │                │
-│   type mismatch Comparison | Missing (2) | Key values│               │
-│               │ … results …        [Copy MD][JSON]  │                │
-└───────────────┴─────────────────────────────────────┴────────────────┘
+┌──────────────┬───────────────────────────────────────────────────────────┐
+│ ■ DocBench   │ Case review                              [Upload documents]│
+│              │ 7 documents · Last analysed 2 min ago                     │
+│ ▣ Case review│ ┌ Documents ─────────────────────────────── 7 of 7 selected┐│
+│ ◷ History  3 │ │ ☑ │ Name                    │Type│ Length │ Size │ Added ││
+│              │ │ ☑ │ 01-loan-application.pdf │PDF │ 2 pages│2.1 KB│ 45 min││
+│              │ │ … │                         │    │        │      │ view ✕││
+│              │ │ ⚠ 2 files couldn't be used   View details        Clear   ││
+│              │ └───────────────────────────────────────────────────────────┘│
+│              │ ┌ Instruction ───────────────────────────────────────────────┐│
+│              │ │ textarea · example chips · helper · ⌘↵ · [Analyse]        ││
+│              │ └───────────────────────────────────────────────────────────┘│
+│              │ ┌ Results: instruction · meta · Re-run · Copy ──────────────┐│
+│ ● AI analysis│ │ Summary | Discrepancies | Comparison | Missing | Key values││
+│   on         │ └───────────────────────────────────────────────────────────┘│
+└──────────────┴───────────────────────────────────────────────────────────┘
 ```
 
-- **Tablet and mobile:** the panes stack. The source viewer becomes a slide-over drawer.
+- **Navigation (240px, left):** brand, the two pages (History shows a count), and the analyst status at the foot (`AI analysis on`, `Offline analyst`, or `Can't reach the server` with retry). It holds no documents or history rows.
+- **Case review:** a page header with the one primary action (Upload documents), then three cards with the same 20px gutter and the same header style:
+  1. **Documents**: a table with select-all, full file names (up to two lines), type, length, size, added, and view/remove actions (remove asks inline). Upload progress rows sit at the top. Files can be dropped anywhere on the card. With no documents the card shows a drop zone. Refused files collapse into one amber line at the foot of the card; "View details" lists each file with its reason.
+  2. **Instruction**: the composer with presets, the reason Analyse is disabled, and the progress steps while a run is in flight.
+  3. **Results**: the five result tabs, a skeleton while running, or a short "how it works" card before the first run.
+- **History:** a table of past analyses (instruction, documents, findings, analyst, when). Clicking a row opens it on Case review and scrolls to the results. Rows are disabled while an analysis runs.
+- **Source viewer:** a 420px slide-over panel from the right with a light scrim, at every width. Esc or the scrim closes it, focus stays inside it while open and returns to the chip that opened it.
+- **Mobile (< 800px):** the navigation becomes a 56px top bar with the two pages; tables drop their detail columns and show them as a line under the name; no horizontal page scroll. The viewer takes the full width.
 
 ## Components
 
 ```
 src/
-  main.tsx, App.tsx
-  api/client.ts            typed fetch wrapper, ApiError, parses with shared zod
-  state/useWorkbench.ts    reducer: documents, selection, rejected, analysis, viewer
+  main.tsx, App.tsx          routes, page layout, viewer slide-over
+  api/client.ts              typed fetch wrapper, ApiError, parses with shared zod
+  state/useWorkbench.ts      reducer: documents, selection, uploads, rejected, analysis, viewer, history
+  state/analyseBlocker.ts    why Analyse is disabled (unit-tested)
+  hooks/useRoute.ts          #/case and #/history
+  hooks/useFocusTrap.ts      keeps focus in the viewer
   components/
-    TopBar.tsx             brand, provider status pill, history menu
-    DocumentsPanel/        UploadDropzone, DocumentRow, RejectedRow
-    InstructionPanel/      textarea + counter, PresetChips, AnalyseButton, ProgressSteps
-    Results/
-      ResultsTabs.tsx
-      SummaryView.tsx      summary (interpretation tag) + stats + warnings
-      FindingsList.tsx     discrepancy cards: severity dot, title, kind tag, detail, sources
-      ComparisonTable.tsx  rows = field, columns = documents, mismatch cells tinted
-      MissingList.tsx
-      KeyValuesView.tsx    per-document accordion of extracted facts
-      SourceChip.tsx       "form.pdf · p.2" → opens viewer at quote
-      CopyMenu.tsx         copy Markdown / JSON → toast
-    SourceViewer.tsx       renders segments, scrolls to + highlights the quote
-    HistoryDrawer.tsx      past analyses
-    ui/ Tag, Dot, Button, Toast, EmptyState, Spinner, Tabs
-  lib/markdown.ts          AnalysisResult -> Markdown (pure, unit-tested)
-  lib/highlight.ts         find quote range in text (whitespace/case tolerant)
-  styles/tokens.css, app.css
+    Shell/AppNav.tsx         brand, page links, analyst status
+    Shell/PageHeader.tsx     title, meta line, primary action
+    DocumentsPanel/          DocumentsCard (table, drop target, empty state), DocumentRow, UploadRow, RejectedNotice
+    InstructionPanel/        composer, presets, ProgressSteps
+    History/HistoryPage.tsx  past analyses table
+    Results/                 ResultsView, SummaryView, FindingsList, ComparisonTable, MissingList,
+                             KeyValuesView, SourceChip, CopyMenu, ResultsSkeleton, Onboarding
+    SourceViewer.tsx         renders segments, scrolls to and highlights the quote
+    ui/                      Tag, Button, Tabs, Toast, Spinner, FileTile, EmptyState
+  lib/                       format, markdown, highlight (all unit-tested), clipboard, documentCache
+  styles/                    tokens, base (shell, page, cards), primitives, nav, documents, composer, results, viewer
 ```
 
 ## States
 
 | State | Shown as |
 |---|---|
-| No documents | Empty state with drop zone, "Try the sample files in /test-files" |
-| Uploading | A row with a spinner for each file |
-| Rejected file | A row with a ✕ icon, the file name, the reason text and a dismiss button |
-| No selection / short instruction | Analyse button disabled, with the reason as helper text |
-| Analysing | Progress steps (Reading documents → Cross-checking → Verifying citations) and a disabled form |
+| No documents | A drop zone inside the Documents card with a Browse files button |
+| Uploading | A row per file at the top of the table with a progress bar |
+| Refused file | An amber line at the foot of the Documents card; details list the reason per file, each dismissible |
+| Analyse disabled | A short reason in the composer footer, e.g. "Select at least one document" |
+| Analysing | Progress steps (Reading documents → Cross-checking → Verifying citations) and a results skeleton |
 | API error | An inline error box with the message and a Retry button |
-| Results | Tabs, each with a count badge. A tab with nothing in it shows a friendly empty message |
+| Results | Tabs with counts; an empty tab shows a short message |
+| No history | An empty state in the History card |
 
 ## Accessibility
 
