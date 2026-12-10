@@ -9,6 +9,7 @@ import { FileTile } from "./ui/FileTile";
 import { Spinner } from "./ui/Spinner";
 import { EmptyState } from "./ui/EmptyState";
 import { UnverifiedTag } from "./ui/Tag";
+import { useFocusTrap } from "../hooks/useFocusTrap";
 
 type Load = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ok"; doc: DocumentDetail };
 
@@ -56,6 +57,9 @@ export function SourceViewer({
   const markRef = useRef<HTMLElement | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  // As a modal drawer, keep keyboard focus inside and hand it back on close (Esc is handled by the app).
+  useFocusTrap(rootRef, asDrawer);
   const doc = load.status === "ok" ? load.doc : null;
 
   const match = useMemo(() => {
@@ -168,7 +172,14 @@ export function SourceViewer({
   }
 
   return (
-    <aside className={`pane pane--viewer${asDrawer ? " is-drawer" : ""}`} aria-label="Source viewer" role={asDrawer ? "dialog" : undefined} aria-modal={asDrawer || undefined}>
+    <aside
+      ref={rootRef}
+      tabIndex={-1}
+      className={`pane pane--viewer${asDrawer ? " is-drawer" : ""}`}
+      aria-label="Source viewer"
+      role={asDrawer ? "dialog" : undefined}
+      aria-modal={asDrawer || undefined}
+    >
       {header}
       <div className="pane__body viewer__body" ref={bodyRef}>
         {body}
