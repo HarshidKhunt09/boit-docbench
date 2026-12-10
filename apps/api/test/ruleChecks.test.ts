@@ -191,4 +191,19 @@ describe("withRuleChecks", () => {
     expect(merged.findings.some((f) => /applicant name/i.test(f.title))).toBe(false);
     expect(merged.comparison.find((r) => r.field === "application_date")!.status).toBe("mismatch");
   });
+
+  it("ignores document ids the model made up when deciding coverage", () => {
+    const merged = withRuleChecks(input, llm({
+      findings: [
+        finding({
+          title: "Employee numbers inconsistent",
+          sources: [
+            { documentId: "lic", locator: "line 4", quote: "Employees: 38" },
+            { documentId: "doc_that_does_not_exist", locator: "p.1", quote: "Number of employees: 42" },
+          ],
+        }),
+      ],
+    }));
+    expect(merged.findings.filter((f) => /employee/i.test(f.title))).toEqual([expect.objectContaining({ title: "Employee count differs between documents" })]);
+  });
 });

@@ -61,7 +61,9 @@ export function withRuleChecks(input: CrossDocumentInput, llm: CrossDocumentOutp
     if (f.category === "missing") topics.add(`missing:${missingKey(f.title.replace(/^missing\s*[:-]?\s*/i, ""))}`);
     return topics;
   };
-  const docsOf = (f: { sources: RawSource[] }): Set<string> => new Set(f.sources.map((s) => s.documentId));
+  // only documents of this analysis count: a model may cite ids that do not exist (dropped later)
+  const docsOf = (f: { sources: RawSource[] }): Set<string> =>
+    new Set(f.sources.map((s) => s.documentId).filter((id) => factIndex.has(id)));
 
   // a "discrepancy" between two different fields (registered vs residential address) is not one
   const comparesDifferentThings = (f: RawFinding): boolean => {
