@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AnalysisResult, SourceRef } from "@docbench/shared";
 import { AlertTriangle, ChevronDown, RotateCw } from "lucide-react";
-import { formatDuration, formatNumber, plural, providerLabel } from "../../lib/format";
+import { formatRelative, plural } from "../../lib/format";
 import { Tabs, type TabDef } from "../ui/Tabs";
 import { CopyMenu } from "./CopyMenu";
 import { SummaryView } from "./SummaryView";
@@ -62,8 +62,6 @@ export function ResultsView({
   const formats = useMemo(() => new Map(result.documents.map((d) => [d.id, d.format])), [result.documents]);
   const factCount = result.perDocument.reduce((n, d) => n + d.facts.length, 0);
   const hasHigh = discrepancies.some((f) => f.severity === "high");
-  const { stats } = result;
-  const pct = stats.citationsTotal ? stats.citationsVerified / stats.citationsTotal : 1;
 
   const tabs: TabDef<TabKey>[] = [
     { key: "summary", label: "Summary" },
@@ -81,15 +79,8 @@ export function ResultsView({
             {result.instruction}
           </h2>
           <p className="results__meta">
-            <span>{providerLabel(result.provider)}</span>
-            <span className="num">{formatDuration(stats.durationMs)}</span>
+            <span>Ran {formatRelative(result.createdAt)}</span>
             <span>{plural(result.documents.length, "document")}</span>
-            <span className={`tag ${pct < 0.9 ? "tag--amber" : "tag--neutral"} results__cites`}>
-              <span className="num">
-                {formatNumber(stats.citationsVerified)} of {formatNumber(stats.citationsTotal)}
-              </span>
-              citations verified
-            </span>
           </p>
         </div>
         <div className="results__actions">

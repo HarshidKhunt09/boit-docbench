@@ -18,7 +18,6 @@
 }
 .results__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; }
 .results__meta > span:not(.tag) + span:not(.tag)::before { content: "·"; margin: 0 8px; color: var(--deco); }
-.results__cites { margin-left: 12px; }
 .results__actions { display: flex; align-items: center; gap: 8px; flex: none; }
 
 .split { position: relative; display: inline-flex; }
@@ -157,6 +156,7 @@
 .block-title { font-size: var(--fs-14); line-height: 20px; font-weight: 600; color: var(--fg); }
 .summary__block { display: flex; flex-direction: column; gap: 8px; }
 .summary__label { display: flex; align-items: center; gap: 8px; }
+.summary__block > .summary__label { margin-top: 4px; }
 .summary__text { max-width: 72ch; color: var(--fg-2); font-size: var(--fs-14); line-height: 22px; }
 
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -169,7 +169,8 @@
 .metric__big { color: var(--fg); font-size: var(--fs-24); line-height: 32px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .metric__of { color: var(--subtle); font-size: var(--fs-14); font-weight: 500; letter-spacing: 0; }
 .metric__note { color: var(--subtle); font-size: var(--fs-13); line-height: 18px; }
-.metric__sev { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--label); font-size: var(--fs-13); line-height: 18px; }
+.metric__note.is-warn { color: var(--warn); font-weight: 500; }
+.metric__sev { display: flex; flex-wrap: nowrap; overflow: hidden; gap: 4px 12px; color: var(--label); font-size: var(--fs-13); line-height: 18px; }
 .metric__sev > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .metric__sev .dot { margin-right: 2px; }
 .meter { display: block; height: 4px; margin: 6px 0 4px; border-radius: 2px; overflow: hidden; background: var(--muted); }
@@ -181,7 +182,7 @@
 .perdoc li + li { border-top: 1px solid var(--border); }
 .perdoc__main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .perdoc__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 24px; }
-.perdoc__name { min-width: 0; padding: 0; border: 0; background: none; color: var(--fg); font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+.perdoc__name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: none; color: var(--fg); font-weight: 500; text-align: left; overflow-wrap: anywhere; }
 .perdoc__name:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .perdoc__facts { color: var(--subtle); font-size: var(--fs-13); font-variant-numeric: tabular-nums; }
 .perdoc__text { max-width: 72ch; color: var(--fg-2); }
