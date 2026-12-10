@@ -8,7 +8,10 @@ import {
   type DocumentSegment,
   type DocumentSummary,
 } from "@docbench/shared";
+import { z } from "zod";
+import { AppError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
+import { logger } from "../lib/logger.js";
 import { transaction, type Db } from "./client.js";
 
 /* ---------------------------- row types ---------------------------- */
@@ -48,6 +51,20 @@ export interface NewDocument {
   chunks: StoredChunk[];
 }
 
+const WarningsSchema = z.array(z.string());
+
+/** Stored warnings; a damaged value shows as no warnings rather than breaking the document list. */
+function parseWarnings(json: string): string[] {
+  try {
+    const parsed = WarningsSchema.safeParse(JSON.parse(json));
+    if (parsed.success) return parsed.data;
+  } catch {
+    // fall through
+  }
+  logger.warn("ignoring unreadable stored document warnings");
+  return [];
+}
+
 const toSummary = (r: DocumentRow): DocumentSummary => ({
   id: r.id,
   originalName: r.original_name,
@@ -57,7 +74,7 @@ const toSummary = (r: DocumentRow): DocumentSummary => ({
   pageCount: r.page_count,
   charCount: r.char_count,
   chunkCount: r.chunk_count,
-  warnings: JSON.parse(r.warnings_json) as string[],
+  warnings: parseWarnings(r.warnings_json),
   createdAt: r.created_at,
 });
 
@@ -183,7 +200,19 @@ export function createAnalysisRepo(db: Db) {
     },
     get(id: string): AnalysisResult | null {
       const row = selectResult.get(id) as unknown as { result_json: string } | undefined;
-      return row ? AnalysisResultSchema.parse(JSON.parse(row.result_json)) : null;
+      if (!row) return null;
+      // a stored result that no longer parses is a server-side fault, not a bad request
+      let json: unknown;
+      try {
+        json = JSON.parse(row.result_json);
+      } catch (cause) {
+        throw new AppError("INTERNAL_ERROR", "The stored analysis could not be read.", { cause });
+      }
+      const parsed = AnalysisResultSchema.safeParse(json);
+      if (!parsed.success) {
+        throw new AppError("INTERNAL_ERROR", "The stored analysis could not be read.", { cause: parsed.error });
+      }
+      return parsed.data;
     },
   };
 }

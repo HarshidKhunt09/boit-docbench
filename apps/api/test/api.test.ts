@@ -263,6 +263,20 @@ describe("API errors", () => {
     expect(missing.body.error.code).toBe("NOT_FOUND");
   });
 
+  it("answers 500 (not 400) when a stored analysis can no longer be read, and tolerates damaged warnings", async () => {
+    const up = await request(t.app).post("/api/documents").attach("files", samplePath("valid/06-kyc-note.md"));
+    const id = up.body.accepted[0].id as string;
+    const done = await request(t.app).post("/api/analyses").send({ instruction: INSTRUCTION, documentIds: [id] });
+    t.db.prepare("UPDATE analyses SET result_json = ? WHERE id = ?").run('{"id": 1}', done.body.id as string);
+    const res = await request(t.app).get(`/api/analyses/${done.body.id as string}`);
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+    t.db.prepare("UPDATE documents SET warnings_json = ? WHERE id = ?").run("{oops", id);
+    const doc = await request(t.app).get(`/api/documents/${id}`);
+    expect(doc.status).toBe(200);
+    expect(doc.body.warnings).toEqual([]);
+  });
+
   it("rate limits uploads", async () => {
     const limited = buildTestApp({ config: { uploadRateLimitPerMinute: 1 } });
     await request(limited.app).post("/api/documents").attach("files", samplePath("valid/06-kyc-note.md"));
