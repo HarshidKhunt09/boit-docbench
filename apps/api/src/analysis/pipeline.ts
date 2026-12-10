@@ -15,6 +15,7 @@ import { newId } from "../lib/ids.js";
 import { mapSettled } from "../lib/concurrency.js";
 import { logger } from "../lib/logger.js";
 import { normalizeText } from "../lib/normalize.js";
+import { toSentenceCase } from "../lib/text.js";
 import { canonicalField, missingKey } from "./providers/mock/fields.js";
 import type { CrossDocumentOutput, LlmProvider, RawFact, RawSource } from "./providers/types.js";
 import type { PerDocumentOutput } from "./providers/types.js";
@@ -150,7 +151,7 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
       truncated: contexts[i]!.truncated,
       facts: perDocRaw[i]!.facts.map((f) => ({
         field: f.field,
-        label: f.label,
+        label: toSentenceCase(f.label),
         value: f.value,
         source: verifier.verify({ documentId: d.id, locator: f.locator, quote: f.quote }),
       })),
@@ -183,12 +184,13 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
         sourceless++;
         continue;
       }
+      const title = toSentenceCase(f.title);
       let kind = interpretedKind(f.category, sources) ?? f.kind;
       if (!sources.some((s) => s.verified)) {
         kind = "ai_interpretation";
-        warnings.push(`"${f.title}": no cited quote was found in the source text; shown as an AI interpretation.`);
+        warnings.push(`"${title}": no cited quote was found in the source text; shown as an AI interpretation.`);
       }
-      findings.push({ id: newId("fnd"), category: f.category, severity: f.severity, kind, title: f.title, detail: f.detail, confidence: f.confidence, sources });
+      findings.push({ id: newId("fnd"), category: f.category, severity: f.severity, kind, title, detail: f.detail, confidence: f.confidence, sources });
     }
     if (sourceless > 0) warnings.push(`${sourceless} finding(s) without a valid source document were discarded.`);
 
@@ -197,7 +199,7 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
       const field = canon(row.field);
       return {
         field: row.field,
-        label: row.label,
+        label: toSentenceCase(row.label),
         status: row.status,
         note: row.note,
         cells: documents.map((d) => {
@@ -217,7 +219,7 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
 
     const missing: MissingItem[] = cross.missing.map((m) => {
       const sources = verifyAll(m.sources);
-      return { item: m.item, reason: m.reason, expectedIn: m.expectedIn, sources: sources.length > 0 ? sources : attachmentSources(m.item) };
+      return { item: toSentenceCase(m.item), reason: m.reason, expectedIn: m.expectedIn, sources: sources.length > 0 ? sources : attachmentSources(m.item) };
     });
     if (dropped > 0) warnings.push(`${dropped} citation(s) referenced documents outside this analysis and were removed.`);
 
