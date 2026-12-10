@@ -10,10 +10,10 @@ import { Spinner } from "./ui/Spinner";
 import { EmptyState } from "./ui/EmptyState";
 import { UnverifiedTag } from "./ui/Tag";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { documentCache } from "../lib/documentCache";
 
 type Load = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ok"; doc: DocumentDetail };
 
-const cache = new Map<string, DocumentDetail>();
 
 function useDocument(id: string | null): Load {
   const [load, setLoad] = useState<Load>({ status: "idle" });
@@ -22,7 +22,7 @@ function useDocument(id: string | null): Load {
       setLoad({ status: "idle" });
       return;
     }
-    const hit = cache.get(id);
+    const hit = documentCache.get(id);
     if (hit) {
       setLoad({ status: "ok", doc: hit });
       return;
@@ -32,7 +32,7 @@ function useDocument(id: string | null): Load {
     api
       .getDocument(id, ctrl.signal)
       .then((doc) => {
-        cache.set(id, doc);
+        documentCache.set(id, doc);
         setLoad({ status: "ok", doc });
       })
       .catch((err: unknown) => {

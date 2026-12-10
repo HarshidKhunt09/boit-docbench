@@ -11,6 +11,7 @@ import {
 } from "@docbench/shared";
 import * as api from "../api/client";
 import { fileExtension } from "../lib/format";
+import { documentCache } from "../lib/documentCache";
 
 /* ------------------------------------------------------------------ */
 /* State                                                               */
@@ -396,11 +397,13 @@ export function useWorkbench() {
   const deleteDocument = useCallback(async (id: string): Promise<string | null> => {
     try {
       await api.deleteDocument(id);
+      documentCache.forget(id);
       dispatch({ type: "documentDeleted", id });
       return null;
     } catch (err) {
       const e = api.toApiError(err);
       if (e.code === "NOT_FOUND") {
+        documentCache.forget(id);
         dispatch({ type: "documentDeleted", id });
         return null;
       }
