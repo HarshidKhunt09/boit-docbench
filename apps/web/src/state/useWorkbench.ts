@@ -12,6 +12,7 @@ import {
 import * as api from "../api/client";
 import { fileExtension } from "../lib/format";
 import { documentCache } from "../lib/documentCache";
+import { analyseBlocker as blockerFor } from "./analyseBlocker";
 
 /* ------------------------------------------------------------------ */
 /* State                                                               */
@@ -228,21 +229,13 @@ function reducer(state: WorkbenchState, action: Action): WorkbenchState {
 /* ------------------------------------------------------------------ */
 
 export function analyseBlocker(state: WorkbenchState): string | null {
-  if (state.run.status === "running") return "Analysis in progress…";
-  if (state.documents.length === 0) return "Add at least one document to analyse.";
-  if (state.uploads.length > 0) return "Wait for uploads to finish.";
-  if (state.selected.length === 0) return "Select at least one document.";
-  if (state.selected.length > LIMITS.maxDocumentsPerAnalysis) {
-    return `Select at most ${LIMITS.maxDocumentsPerAnalysis} documents.`;
-  }
-  const len = state.instruction.trim().length;
-  if (len < LIMITS.instructionMin) {
-    return len === 0
-      ? "Describe what to check, or pick an example."
-      : `Instruction needs at least ${LIMITS.instructionMin} characters.`;
-  }
-  if (len > LIMITS.instructionMax) return `Instruction is over ${LIMITS.instructionMax} characters.`;
-  return null;
+  return blockerFor({
+    running: state.run.status === "running",
+    documentCount: state.documents.length,
+    uploadCount: state.uploads.length,
+    selectedCount: state.selected.length,
+    instruction: state.instruction,
+  });
 }
 
 /* ------------------------------------------------------------------ */

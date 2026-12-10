@@ -11,15 +11,6 @@ import { ProgressSteps } from "./ProgressSteps";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 const MAX_HEIGHT = 240;
 
-/** Short footer copy for why Analyse is disabled. The placeholder already says what to write. */
-function helperText(state: WorkbenchState, blocker: string): string {
-  const len = state.instruction.trim().length;
-  if (state.documents.length > 0 && state.uploads.length === 0 && state.selected.length > 0 && len < LIMITS.instructionMin) {
-    return `Write at least ${LIMITS.instructionMin} characters`;
-  }
-  return blocker.replace(/\.$/, "");
-}
-
 export function InstructionPanel({ state, actions }: { state: WorkbenchState; actions: WorkbenchActions }) {
   const id = useId();
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -97,7 +88,7 @@ export function InstructionPanel({ state, actions }: { state: WorkbenchState; ac
             {blocker ? (
               <>
                 <Info size={16} strokeWidth={1.75} aria-hidden />
-                <span>{helperText(state, blocker)}</span>
+                <span>{blocker}</span>
               </>
             ) : (
               <>
