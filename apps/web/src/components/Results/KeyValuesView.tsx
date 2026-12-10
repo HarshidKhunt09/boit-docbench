@@ -43,7 +43,6 @@ function DocSection({
                 <tr>
                   <th scope="col" className="facts__label">Label</th>
                   <th scope="col">Value</th>
-                  <th scope="col" className="facts__src">Source</th>
                 </tr>
               </thead>
               <tbody>
@@ -51,11 +50,11 @@ function DocSection({
                   <tr key={`${f.field}-${i}`}>
                     <th scope="row" className="facts__label">{f.label}</th>
                     <td>
-                      <span className="facts__value">{f.value}</span>
+                      <span className="facts__line">
+                        <span className="facts__value">{f.value}</span>
+                        <SourceChip source={f.source} onOpen={onOpen} showName={false} />
+                      </span>
                       {showQuotes && <q className="facts__quote">{f.source.quote}</q>}
-                    </td>
-                    <td className="facts__src">
-                      <SourceChip source={f.source} onOpen={onOpen} showName={false} />
                     </td>
                   </tr>
                 ))}
@@ -97,7 +96,7 @@ export function KeyValuesView({
           key={d.documentId}
           doc={d}
           format={formats.get(d.documentId) ?? "unknown"}
-          defaultOpen={i < 3}
+          defaultOpen={i === 0}
           showQuotes={showQuotes}
           onOpen={onOpen}
         />

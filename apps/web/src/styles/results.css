@@ -241,7 +241,7 @@
 /* ================================================================== */
 /* Key values                                                         */
 /* ================================================================== */
-.kv-list { display: flex; flex-direction: column; gap: 12px; }
+.kv-list { display: flex; flex-direction: column; gap: 12px; max-width: 880px; }
 .kv-list__bar { display: flex; justify-content: flex-end; }
 .kv-list__bar .btn[aria-pressed="true"] { background: var(--muted); border-color: var(--border-strong); }
 .kv { border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
@@ -258,20 +258,19 @@
 .kv__body { border-top: 1px solid var(--border); }
 .kv__none { padding: 16px; color: var(--subtle); font-size: var(--fs-13); }
 .facts { table-layout: fixed; }
-.facts th.facts__label { width: 34%; }
+.facts th.facts__label { width: 220px; }
+.facts tbody th, .facts tbody td { padding-top: 10px; padding-bottom: 10px; }
+.facts tbody tr { height: 40px; }
+.facts__line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .facts tbody th.facts__label { color: var(--label); font-weight: 450; overflow-wrap: anywhere; }
 .facts tbody td { color: var(--fg); }
-.facts__value { display: block; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.facts__value { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .facts__quote {
-  display: block; margin-top: 4px; color: var(--fg-2); font-family: var(--font-mono); font-size: var(--fs-13); line-height: 20px;
-  overflow-wrap: anywhere;
+  display: block; margin-top: 4px; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; overflow-wrap: anywhere;
 }
-.facts .facts__src { width: 152px; text-align: right; }
-.facts td.facts__src .source { justify-content: flex-end; flex-wrap: wrap; }
 
 @container results (max-width: 560px) {
   .facts th.facts__label { width: 40%; }
-  .facts .facts__src { width: 104px; }
   .results__panel .facts th, .results__panel .facts td { padding: 12px; }
 }
 
