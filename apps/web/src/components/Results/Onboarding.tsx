@@ -1,56 +1,52 @@
-import { ChevronRight } from "lucide-react";
+import { GitCompareArrows, ListChecks, Quote, ScanText } from "lucide-react";
 
-const PIPELINE = ["Extract text", "Per-document facts", "Cross-check", "Verify citations"] as const;
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+const PIPELINE = [
+  { icon: ScanText, title: "Extract text", body: "Reads PDFs, scans and sheets" },
+  { icon: ListChecks, title: "Per-document facts", body: "Pulls the values from each file" },
+  { icon: GitCompareArrows, title: "Cross-check", body: "Compares them across files" },
+  { icon: Quote, title: "Verify citations", body: "Matches each quote to its source" },
+] as const;
 
-/** Empty state before the first run: what happens, and a faint preview of what comes back. */
+const RESULT_TABS = ["Summary", "Discrepancies", "Comparison", "Missing info", "Key values"] as const;
+
+/** Empty state before the first run: what an analysis does, and what comes back. */
 export function Onboarding({ hasDocuments }: { hasDocuments: boolean }) {
   return (
     <section className="card intro" aria-labelledby="intro-heading">
-      <div className="intro__text">
+      <div className="intro__head">
         <h2 id="intro-heading" className="intro__title">
-          {hasDocuments ? "Ready when you are" : "Add the case file to begin"}
+          {hasDocuments ? "Run your first check" : "Add the case documents"}
         </h2>
         <p className="intro__body">
-          {hasDocuments ? (
-            <>
-              Choose a check above and press Analyse
-              <span className="kbd-hint">
-                , or <kbd className="kbd">{isMac ? "⌘" : "Ctrl"} ↵</kbd>
-              </span>
-              . Every finding links back to the exact quote it came from.
-            </>
-          ) : (
-            <>
-              Drop PDFs, text, CSVs or scans into the documents panel. The sample loan case is in <code>test-files/valid</code>.
-            </>
-          )}
+          {hasDocuments
+            ? "Describe what to check above and press Analyse; every finding links back to the exact quote it came from."
+            : "Upload PDFs, text files, CSVs or scans, then describe what to check across them."}
         </p>
-        <ol className="intro__pipeline" aria-label="What an analysis does">
-          {PIPELINE.map((step, i) => (
-            <li key={step}>
-              {step}
-              {i < PIPELINE.length - 1 && <ChevronRight size={12} aria-hidden />}
+      </div>
+
+      <ol className="intro__steps" aria-label="What an analysis does">
+        {PIPELINE.map(({ icon: Icon, title, body }) => (
+          <li key={title} className="intro__step">
+            <span className="intro__icon" aria-hidden>
+              <Icon size={16} strokeWidth={1.75} />
+            </span>
+            <span className="intro__step-text">
+              <span className="intro__step-title">{title}</span>
+              <span className="intro__step-body">{body}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="intro__preview">
+        <span className="intro__preview-label">Results open in</span>
+        <ul className="intro__tabs" aria-label="Result tabs">
+          {RESULT_TABS.map((t) => (
+            <li key={t} className="tag tag--neutral">
+              {t}
             </li>
           ))}
-        </ol>
-      </div>
-      <div className="preview" aria-hidden>
-        <div className="preview__tabs">
-          <span className="is-on">Summary</span>
-          <span>Discrepancies</span>
-          <span>Comparison</span>
-          <span>Missing info</span>
-          <span>Key values</span>
-        </div>
-        {[72, 58, 64].map((w, i) => (
-          <div key={i} className="preview__row">
-            <span className="preview__dot" />
-            <span className="ghost" style={{ width: `${w}%` }} />
-            <span className="ghost ghost--tag" />
-            <span className="ghost ghost--chip" />
-          </div>
-        ))}
+        </ul>
       </div>
     </section>
   );

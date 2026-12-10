@@ -15,26 +15,35 @@ export function ProgressSteps({ startedAt, documentCount }: { startedAt: number;
     const t = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(t);
   }, []);
-  const elapsed = now - startedAt;
+  const elapsed = Math.max(0, now - startedAt);
   const current = STEPS.findIndex((s) => elapsed < s.until);
+  const seconds = Math.floor(elapsed / 1000);
 
   return (
-    <div className="progress-steps" role="status" aria-live="polite">
-      <ol>
+    <div className="stepper">
+      <span className="visually-hidden" role="status" aria-live="polite">
+        {current === 0 ? `Reading ${documentCount} documents` : STEPS[current]?.label}
+      </span>
+      <ol className="stepper__list" aria-hidden>
         {STEPS.map((s, i) => {
           const state = i < current ? "done" : i === current ? "active" : "todo";
           return (
-            <li key={s.label} className={`progress-steps__step is-${state}`}>
-              <span className="progress-steps__marker" aria-hidden>
-                {state === "done" ? <Check size={11} strokeWidth={3} /> : state === "active" ? <Spinner size={11} /> : i + 1}
+            <li key={s.label} className={`stepper__step is-${state}`}>
+              <span className="stepper__marker">
+                {state === "done" ? (
+                  <Check size={12} strokeWidth={2.5} />
+                ) : state === "active" ? (
+                  <Spinner size={12} />
+                ) : null}
               </span>
-              {s.label}
-              {i === 0 && state === "active" && <span className="muted"> · {documentCount} docs</span>}
+              <span className="stepper__label">{s.label}</span>
             </li>
           );
         })}
       </ol>
-      <span className="progress-steps__time num">{(elapsed / 1000).toFixed(0)} s</span>
+      <span className="stepper__time num" aria-hidden>
+        {seconds}s
+      </span>
     </div>
   );
 }
