@@ -143,7 +143,7 @@ In the editor:
 6. `analysis/ruleChecks.ts`.
    > "The rule engine runs over the model's facts and is merged by field and documents, so each issue appears once."
 7. Terminal: run `npm test`.
-   > "There are 145 tests: an end-to-end test that uploads the sample case and asserts every expected finding with verified sources, plus validation, extractors, citation checks, rule merging, periods, the OpenAI provider with a fake client, and the UI logic."
+   > "There are about 170 tests: an end-to-end test that uploads the sample case and asserts every expected finding with verified sources, plus validation, extractors, citation checks, rule merging, periods, the OpenAI provider with a fake client, and the UI logic."
 
 ## 5:30 – 5:50 · README, commits, AI disclosure
 

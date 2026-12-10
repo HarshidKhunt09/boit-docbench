@@ -348,7 +348,7 @@ npm run typecheck && npm run build
 
 The tests use the offline analyst or injected fake providers, so they need no API key. The OCR tests use real Tesseract and need the language data in `apps/api/data/tessdata` (downloaded once on first use); set `SKIP_OCR_TESTS=1` to run without network access.
 
-**145 tests: 112 in `apps/api` (12 files), 33 in `apps/web` (4 files).**
+**174 tests: 134 in `apps/api` (13 files), 40 in `apps/web` (6 files).**
 
 | Suite | Tests | What it covers |
 |---|---|---|
@@ -407,7 +407,7 @@ The tests use the offline analyst or injected fake providers, so they need no AP
 | Structured AI output with schema validation | Done | Strict JSON schema + zod, one retry, typed errors |
 | Works without an API key | Done | Offline rule-based analyst selected automatically |
 | Security basics | Done | Magic bytes, in-memory processing, sanitised names, prompt fencing, Helmet/CSP, rate limits, loopback bind |
-| Automated tests | Done | 145 tests (see Testing) |
+| Automated tests | Done | 174 tests (see Testing) |
 | README sections, sample documents, commit history | Done | This file, `test-files/`, `git log` |
 
 ---
