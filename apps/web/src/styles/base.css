@@ -94,3 +94,9 @@ code { padding: 2px 4px; border-radius: 4px; background: var(--muted); color: va
   .card-head { padding: 16px; }
   .card-body { padding: 16px; }
 }
+
+/* File names, chips and code read better without the fi/fl ligatures. */
+code, kbd, .chip, .source-chip, .fname, .docs-name__btn, .docs-name__static, .rejected__name,
+.viewer__name, .perdoc__name, .kv__name, .cmp__doc-name, .segment__loc, .segment__text {
+  font-variant-ligatures: no-common-ligatures;
+}

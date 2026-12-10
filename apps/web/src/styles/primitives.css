@@ -121,7 +121,7 @@
 .tabs__tab[aria-selected="true"]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 1px; background: var(--fg);
 }
-.tabs__tab:focus-visible { box-shadow: none; outline: 2px solid rgba(11, 11, 16, 0.28); outline-offset: -2px; border-radius: 4px; }
+.tabs__tab:focus-visible { box-shadow: none; outline: 2px solid var(--focus-color); outline-offset: -2px; border-radius: 4px; }
 .tabs__count {
   display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
   background: var(--muted); color: var(--label); font-size: var(--fs-12); font-weight: 500; font-variant-numeric: tabular-nums;
@@ -156,7 +156,7 @@
 .menu__list button:hover, .menu__list button:focus-visible { background: var(--muted); box-shadow: none; }
 .menu__list svg { width: 16px; height: 16px; margin-top: 2px; color: var(--subtle); }
 .menu__list span { display: flex; flex-direction: column; font-weight: 500; }
-.menu__list small { font-weight: 400; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; }
+.menu__list small { font-weight: 450; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; }
 
 /* Toast (dark) ----------------------------------------------------- */
 .toast-region { position: fixed; left: 50%; bottom: 24px; z-index: 200; transform: translateX(-50%); }

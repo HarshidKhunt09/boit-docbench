@@ -58,7 +58,7 @@
 .results__tabs { position: sticky; top: 0; z-index: 5; margin-top: 12px; background: var(--bg); }
 .results__tabs .tabs { padding: 0 20px; }
 .results__panel { padding: 20px; min-height: 240px; }
-.results__panel:focus-visible { box-shadow: none; outline: 2px solid rgba(11, 11, 16, 0.28); outline-offset: -2px; }
+.results__panel:focus-visible { box-shadow: none; outline: 2px solid var(--focus-color); outline-offset: -2px; }
 
 /* Calm, centred empty states inside a tab. */
 .results__panel .empty { align-items: center; text-align: center; gap: 4px; padding: 48px 16px; }
@@ -205,7 +205,7 @@
 .cmp .cmp__field { box-shadow: 1px 0 0 var(--border); }
 .cmp tbody th.cmp__field { color: var(--fg); font-weight: 500; }
 .cmp__label { display: block; overflow-wrap: anywhere; }
-.cmp__note { display: block; margin-top: 4px; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; font-weight: 400; }
+.cmp__note { display: block; margin-top: 4px; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; font-weight: 450; }
 .cmp__doc { min-width: 176px; }
 .cmp__doc-name { display: inline-flex; align-items: center; gap: 8px; }
 .cmp__doc-name .tile--sm { width: 20px; height: 24px; }
@@ -245,16 +245,16 @@
   border: 0; background: none; text-align: left; transition: background var(--t) var(--ease);
 }
 .kv__head button:hover { background: var(--surface); }
-.kv__head button:focus-visible { box-shadow: none; outline: 2px solid rgba(11, 11, 16, 0.28); outline-offset: -2px; }
+.kv__head button:focus-visible { box-shadow: none; outline: 2px solid var(--focus-color); outline-offset: -2px; }
 .kv__chevron { width: 16px; height: 16px; color: var(--subtle); transition: transform var(--t) var(--ease); }
 [aria-expanded="true"] > .kv__chevron { transform: rotate(90deg); }
 .kv__name { min-width: 0; color: var(--fg); font-size: var(--fs-14); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kv__count { margin-left: auto; padding-left: 8px; color: var(--subtle); font-size: var(--fs-13); font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kv__count { margin-left: auto; padding-left: 8px; color: var(--subtle); font-size: var(--fs-13); font-weight: 450; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .kv__body { border-top: 1px solid var(--border); }
 .kv__none { padding: 16px; color: var(--subtle); font-size: var(--fs-13); }
 .facts { table-layout: fixed; }
 .facts th.facts__label { width: 34%; }
-.facts tbody th.facts__label { color: var(--label); font-weight: 400; overflow-wrap: anywhere; }
+.facts tbody th.facts__label { color: var(--label); font-weight: 450; overflow-wrap: anywhere; }
 .facts tbody td { color: var(--fg); }
 .facts__value { display: block; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .facts__quote {
