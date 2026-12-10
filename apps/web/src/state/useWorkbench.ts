@@ -125,13 +125,13 @@ function reducer(state: WorkbenchState, action: Action): WorkbenchState {
       const documents = [...action.documents].sort(
         (a, b) => a.createdAt.localeCompare(b.createdAt) || a.originalName.localeCompare(b.originalName),
       );
-      return {
-        ...state,
-        documents,
-        documentsLoaded: true,
-        documentsError: null,
-        selected: documents.slice(0, LIMITS.maxDocumentsPerAnalysis).map((d) => d.id),
-      };
+      const ids = new Set(documents.map((d) => d.id));
+      // On a reload keep what the user picked; on first load pre-select the newest documents.
+      const reload = state.documentsLoaded && !state.documentsError;
+      const selected = reload
+        ? state.selected.filter((id) => ids.has(id))
+        : documents.slice(-LIMITS.maxDocumentsPerAnalysis).map((d) => d.id);
+      return { ...state, documents, documentsLoaded: true, documentsError: null, selected };
     }
     case "documentsFailed":
       return { ...state, documentsLoaded: true, documentsError: action.message };
