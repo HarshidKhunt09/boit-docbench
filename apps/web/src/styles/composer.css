@@ -193,3 +193,15 @@
   .results-skeleton__stats { grid-template-columns: minmax(0, 1fr); }
   .results-skeleton__stat:nth-child(n + 2) { display: none; }
 }
+
+/* Mobile: the 16px card gutter of every card */
+@media (max-width: 799px) {
+  .composer__input { padding: 16px 16px 12px; }
+  .composer__presets { padding: 4px 16px 16px; }
+  .composer__foot { padding-left: 16px; }
+  .composer .composer__foot { padding-right: 16px; }
+  .error-box { margin: 0 16px 16px; }
+  .intro__head { padding: 16px 16px 0; }
+  .intro__steps { padding: 20px 16px; }
+  .intro__preview { padding: 12px 16px; }
+}

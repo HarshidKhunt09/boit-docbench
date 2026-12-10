@@ -72,7 +72,7 @@
 }
 .chip:hover:not(:disabled) { background: var(--muted); color: var(--fg); }
 .chip.is-active, .chip[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: #fff; }
-.chip:disabled { color: var(--deco); cursor: not-allowed; }
+.chip:disabled { color: var(--subtle); cursor: not-allowed; }
 
 /* Tags and dots ---------------------------------------------------- */
 .tag {

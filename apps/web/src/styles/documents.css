@@ -71,7 +71,7 @@
   border-radius: 50%; background: var(--muted); color: var(--fg-2);
 }
 .dropzone__title { font-size: var(--fs-14); line-height: 20px; font-weight: 500; color: var(--fg); }
-.dropzone__hint { max-width: 420px; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; }
+.dropzone__hint { max-width: 520px; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; }
 .dropzone__btn { margin-top: 12px; }
 
 /* Drag overlay over the whole card */
@@ -167,3 +167,7 @@
 }
 .blank__title { font-size: var(--fs-14); line-height: 20px; font-weight: 500; color: var(--fg); }
 .blank__body { max-width: 400px; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; }
+@media (max-width: 799px) {
+  .docs-col-actions { width: 76px; }
+  .docs-col-check { width: 40px; }
+}

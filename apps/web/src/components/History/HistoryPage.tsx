@@ -24,7 +24,9 @@ export function HistoryPage({
 }) {
   const latest = items?.[0]?.createdAt;
   const meta = items
-    ? [plural(items.length, "analysis", "analyses"), latest ? `Last run ${formatRelative(latest)}` : "Nothing run yet"]
+    ? latest
+      ? [plural(items.length, "analysis", "analyses"), `Last run ${formatRelative(latest)}`]
+      : ["Saved automatically after each run"]
     : [error ? "Unavailable" : "Loading"];
 
   let body;
@@ -53,7 +55,7 @@ export function HistoryPage({
             <HistoryIcon size={20} strokeWidth={1.75} />
           </span>
           <p className="blank__title">No analyses yet</p>
-          <p className="blank__body">Each analysis you run on the Case review page is saved here.</p>
+          <p className="blank__body">Run one on the Case review page and its results appear here.</p>
         </div>
       </div>
     );

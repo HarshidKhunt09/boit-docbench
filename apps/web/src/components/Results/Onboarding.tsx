@@ -15,12 +15,12 @@ export function Onboarding({ hasDocuments }: { hasDocuments: boolean }) {
     <section className="card intro" aria-labelledby="intro-heading">
       <div className="intro__head">
         <h2 id="intro-heading" className="intro__title">
-          {hasDocuments ? "Run your first check" : "Add the case documents"}
+          {hasDocuments ? "Run your first check" : "How an analysis works"}
         </h2>
         <p className="intro__body">
           {hasDocuments
-            ? "Describe what to check above and press Analyse; every finding links back to the exact quote it came from."
-            : "Upload PDFs, text files, CSVs or scans, then describe what to check across them."}
+            ? "Describe what to check above and press Analyse. Every finding links back to the exact quote it came from."
+            : "Each document is read on its own, then cross-checked against the others. Every finding links back to the exact quote it came from."}
         </p>
       </div>
 

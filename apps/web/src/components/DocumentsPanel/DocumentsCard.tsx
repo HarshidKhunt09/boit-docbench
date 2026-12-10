@@ -52,7 +52,7 @@ export function DocumentsCard({ state, actions }: { state: WorkbenchState; actio
   let meta: string;
   if (!state.documentsLoaded) meta = "Loading";
   else if (uploads.length > 0) meta = `Uploading ${plural(uploads.length, "file")}`;
-  else if (documents.length === 0) meta = "No files yet";
+  else if (documents.length === 0) meta = "";
   else meta = `${selected.length} of ${documents.length} selected`;
 
   return (
