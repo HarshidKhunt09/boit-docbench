@@ -77,6 +77,8 @@
   color: var(--label); font-family: var(--font); font-size: var(--fs-12); line-height: 1; font-weight: 500;
 }
 .composer__submit { min-width: 96px; }
+/* In flight the button reports progress; it is not a "disabled" control. */
+.composer.is-running .composer__submit:disabled { background: var(--fg); color: #fff; cursor: progress; }
 
 /* Progress stepper (replaces the help text while a run is in flight) */
 .stepper { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; }

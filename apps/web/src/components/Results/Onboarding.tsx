@@ -1,10 +1,10 @@
 import { GitCompareArrows, ListChecks, Quote, ScanText } from "lucide-react";
 
 const PIPELINE = [
-  { icon: ScanText, title: "Extract text", body: "Reads PDFs, scans and sheets" },
-  { icon: ListChecks, title: "Per-document facts", body: "Pulls the values from each file" },
-  { icon: GitCompareArrows, title: "Cross-check", body: "Compares them across files" },
-  { icon: Quote, title: "Verify citations", body: "Matches each quote to its source" },
+  { icon: ScanText, title: "Extract text", body: "PDFs, scans and sheets" },
+  { icon: ListChecks, title: "Per-document facts", body: "Values from each file" },
+  { icon: GitCompareArrows, title: "Cross-check", body: "Compares across files" },
+  { icon: Quote, title: "Verify citations", body: "Checks every quote" },
 ] as const;
 
 const RESULT_TABS = ["Summary", "Discrepancies", "Comparison", "Missing info", "Key values"] as const;
