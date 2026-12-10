@@ -161,4 +161,34 @@ describe("withRuleChecks", () => {
     expect(row.cells.find((c) => c.documentId === "form")!.value).toBeNull();
     expect(row.cells.find((c) => c.documentId === "kyc")!.value).toBe("22 Hillside Colony");
   });
+
+  it("files a fact by its label when the model's field is wrong, and does not call differing dates a match", () => {
+    const misfiled: CrossDocumentInput = {
+      ...input,
+      documents: [
+        ...input.documents.map((d) =>
+          d.id === "form"
+            ? {
+                ...d,
+                facts: [
+                  ...d.facts,
+                  { field: "applicant_name", label: "Applicant name", value: "Priya Raman", quote: "Applicant name: Priya Raman", locator: "p.1" },
+                  { field: "application_date", label: "Application date", value: "04 November 2026", quote: "Application date: 04 November 2026", locator: "p.1" },
+                ],
+              }
+            : d,
+        ),
+        {
+          id: "bank", name: "bank.png", format: "png", summary: "",
+          facts: [
+            { field: "applicant_name", label: "Account holder", value: "Northwind Bakery Pvt Ltd", quote: "Account holder: Northwind Bakery Pvt Ltd", locator: "ocr" },
+            { field: "application_date", label: "Date", value: "06 November 2026", quote: "Date: 06 November 2026", locator: "ocr" },
+          ],
+        },
+      ],
+    };
+    const merged = withRuleChecks(misfiled, llm({}));
+    expect(merged.findings.some((f) => /applicant name/i.test(f.title))).toBe(false);
+    expect(merged.comparison.find((r) => r.field === "application_date")!.status).toBe("mismatch");
+  });
 });

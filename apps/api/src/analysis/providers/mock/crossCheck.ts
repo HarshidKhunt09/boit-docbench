@@ -110,6 +110,9 @@ export function pickFact(facts: RawFact[], period: string | null, periodic: bool
 const periodsOf = (facts: RawFact[]): string[] =>
   [...new Set(facts.map(periodOf).filter((p): p is string => p !== null))].sort((a, b) => periodRank(b) - periodRank(a));
 
+/** A value in a form that is equal for equal dates, amounts or texts. */
+const comparable = (v: string): string => parseDate(v) ?? String(parseAmount(v) ?? v.trim().toLowerCase().replace(/\s+/g, " "));
+
 const fmtValue = (kind: Kind, v: string): string => {
   if (kind !== "amount") return `"${v}"`;
   const n = parseAmount(v);
@@ -250,11 +253,13 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
     });
     const present = cells.filter((c) => c.value !== null);
     if (present.length === 0) continue;
-    comparison.push({ field, label, status: present.length === 1 ? "single_source" : "match", cells, note: null });
+    const same = new Set(present.map((c) => comparable(c.value!))).size === 1;
+    comparison.push({ field, label, status: present.length === 1 ? "single_source" : same ? "match" : "mismatch", cells, note: null });
   }
 
   /* ---------- risks ---------- */
-  const appDate = related.flatMap((d) => factsOf(d, "application_date").map((f) => ({ d, f })))[0];
+  // the application form's own date, when there is one
+  const appDate = [...(form ? [form] : []), ...related].flatMap((d) => factsOf(d, "application_date").map((f) => ({ d, f })))[0];
   const refDate = appDate ? parseDate(appDate.f.value) : null;
   for (const d of related) {
     for (const f of factsOf(d, "licence_expiry")) {

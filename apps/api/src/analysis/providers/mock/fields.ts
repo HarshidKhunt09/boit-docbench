@@ -79,6 +79,9 @@ export function fieldsMentioned(text: string): string[] {
   return [...found];
 }
 
+/** The canonical field a document label names exactly ("Account holder" -> company_name), else null. */
+export const knownField = (label: string): string | null => LOOKUP.get(normaliseLabel(label)) ?? null;
+
 export function canonicalField(label: string): string {
   const norm = normaliseLabel(label);
   const direct = LOOKUP.get(norm);

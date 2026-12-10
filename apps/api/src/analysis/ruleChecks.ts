@@ -1,6 +1,6 @@
 import { normalizeText } from "../lib/normalize.js";
 import { crossCheck } from "./providers/mock/crossCheck.js";
-import { canonicalField, fieldsMentioned, missingKey } from "./providers/mock/fields.js";
+import { canonicalField, fieldsMentioned, knownField, missingKey } from "./providers/mock/fields.js";
 import type { CrossDocumentInput, CrossDocumentOutput, RawFinding, RawMissing, RawSource } from "./providers/types.js";
 
 const sourceKey = (s: RawSource): string => `${s.documentId}|${normalizeText(s.quote)}`;
@@ -11,14 +11,18 @@ const REPLACEABLE = new Set<RawFinding["category"]>(["discrepancy", "risk", "mis
 /** Different things that a model sometimes compares as if they were one (e.g. home vs business address). */
 const NEVER_COMPARED: Array<[string, string]> = [["registered_address", "residential_address"]];
 
-/** Map the model's field names onto the canonical ones the rules understand. */
+/**
+ * Map the model's field names onto the canonical ones the rules understand. The label as written
+ * in the document wins when it names a known field: models sometimes file "Account holder: <company>"
+ * under applicant_name, and the rules must not compare a company with a person.
+ */
 function canonicalise(input: CrossDocumentInput): CrossDocumentInput {
   return {
     ...input,
     documents: input.documents.map((d) => ({
       ...d,
       facts: d.facts.map((f) => {
-        let field = canonicalField(f.field.replace(/_/g, " "));
+        let field = (f.field !== "document_type" ? knownField(f.label) : null) ?? canonicalField(f.field.replace(/_/g, " "));
         if (field === "notable_debit" && /\bemi\b|loan/i.test(f.value)) field = "loan_repayment";
         return { ...f, field };
       }),
