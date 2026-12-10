@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from "./http/middleware/errors.js";
 import { analysesRouter } from "./http/routes/analyses.js";
 import { documentsRouter } from "./http/routes/documents.js";
 import { healthRouter } from "./http/routes/health.js";
+import { CONTENT_SECURITY_POLICY, serveWebApp } from "./http/webApp.js";
 import { createExtractors, type OcrEngine } from "./ingestion/extractors/index.js";
 import type { LlmProvider } from "./analysis/providers/types.js";
 
@@ -26,7 +27,7 @@ export function createApp(deps: AppDeps): Express {
 
   const app = express();
   app.disable("x-powered-by");
-  app.use(helmet());
+  app.use(helmet({ contentSecurityPolicy: CONTENT_SECURITY_POLICY }));
   app.use(cors({ origin: config.corsOrigin }));
   app.use(express.json({ limit: "100kb" }));
 
@@ -54,6 +55,9 @@ export function createApp(deps: AppDeps): Express {
       rateLimitPerMinute: config.analysisRateLimitPerMinute,
     }),
   );
+
+  // production: the built web app on the same origin (no-op in development and tests)
+  serveWebApp(app, config.webDistDir);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

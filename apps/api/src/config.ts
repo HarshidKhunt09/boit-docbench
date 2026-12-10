@@ -16,6 +16,8 @@ const ConfigSchema = z.object({
   corsOrigin: z.string().trim().min(1).default("http://localhost:5173"),
   dbPath: z.string().min(1).default(path.join(API_ROOT, "data", "docbench.db")),
   tessdataDir: z.string().min(1).default(path.join(API_ROOT, "data", "tessdata")),
+  /** Built web app served at / when it exists (after `npm run build`); "" disables. */
+  webDistDir: z.string().default(path.resolve(API_ROOT, "..", "web", "dist")),
   ocrTimeoutMs: z.coerce.number().int().positive().default(60_000),
   aiTimeoutMs: z.coerce.number().int().positive().default(60_000),
   analysisTimeoutMs: z.coerce.number().int().positive().default(120_000),
@@ -41,6 +43,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     corsOrigin: empty(env.CORS_ORIGIN),
     dbPath: empty(env.DB_PATH),
     tessdataDir: empty(env.TESSDATA_DIR),
+    webDistDir: env.WEB_DIST_DIR,
     ocrTimeoutMs: empty(env.OCR_TIMEOUT_MS),
     aiTimeoutMs: empty(env.AI_TIMEOUT_MS),
     analysisTimeoutMs: empty(env.ANALYSIS_TIMEOUT_MS),
@@ -57,5 +60,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
 /** Defaults for tests: in-memory friendly, generous limits. */
 export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
-  return { ...ConfigSchema.parse({}), dbPath: ":memory:", analysisRateLimitPerMinute: 1000, uploadRateLimitPerMinute: 1000, ...overrides };
+  return { ...ConfigSchema.parse({}), dbPath: ":memory:", analysisRateLimitPerMinute: 1000, uploadRateLimitPerMinute: 1000, webDistDir: "", ...overrides };
 }

@@ -11,7 +11,11 @@ const ocr = createTesseractEngine({ cachePath: config.tessdataDir, timeoutMs: co
 const provider = createProvider(config);
 const app = createApp({ config, db, ocr, provider });
 const server = app.listen(config.port, config.host, () => {
-  logger.info("DocBench API listening", { host: config.host, port: config.port, provider: provider.name, model: provider.model });
+  logger.info("DocBench API listening", {
+    url: `http://${config.host.includes(":") ? `[${config.host}]` : config.host}:${config.port}`,
+    provider: provider.name,
+    model: provider.model,
+  });
 });
 
 const shutdown = (): void => {
