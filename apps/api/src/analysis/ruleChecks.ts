@@ -13,8 +13,9 @@ const NEVER_COMPARED: Array<[string, string]> = [["registered_address", "residen
 
 /**
  * Map the model's field names onto the canonical ones the rules understand. The label as written
- * in the document wins when it names a known field: models sometimes file "Account holder: <company>"
- * under applicant_name, and the rules must not compare a company with a person.
+ * in the document (the fact's label, or the "Label:" its quote starts with) wins when it names a
+ * known field: models sometimes file "Account holder: <company>" under applicant_name, and the
+ * rules must not compare a company with a person.
  */
 function canonicalise(input: CrossDocumentInput): CrossDocumentInput {
   return {
@@ -22,7 +23,9 @@ function canonicalise(input: CrossDocumentInput): CrossDocumentInput {
     documents: input.documents.map((d) => ({
       ...d,
       facts: d.facts.map((f) => {
-        let field = (f.field !== "document_type" ? knownField(f.label) : null) ?? canonicalField(f.field.replace(/_/g, " "));
+        const quoted = /^\s*(?:[-*•]\s*)?([A-Za-z][A-Za-z0-9 ()/&.'-]{0,60}?)\s*:/.exec(f.quote)?.[1] ?? "";
+        let field =
+          (f.field !== "document_type" ? (knownField(f.label) ?? knownField(quoted)) : null) ?? canonicalField(f.field.replace(/_/g, " "));
         if (field === "notable_debit" && /\bemi\b|loan/i.test(f.value)) field = "loan_repayment";
         return { ...f, field };
       }),

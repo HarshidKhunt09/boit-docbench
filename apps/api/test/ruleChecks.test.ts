@@ -182,6 +182,7 @@ describe("withRuleChecks", () => {
           id: "bank", name: "bank.png", format: "png", summary: "",
           facts: [
             { field: "applicant_name", label: "Account holder", value: "Northwind Bakery Pvt Ltd", quote: "Account holder: Northwind Bakery Pvt Ltd", locator: "ocr" },
+            { field: "application_date", label: "Verification date", value: "07 November 2026", quote: "- Verified by: A. Mehta on 07 November 2026", locator: "ocr" },
             { field: "application_date", label: "Date", value: "06 November 2026", quote: "Date: 06 November 2026", locator: "ocr" },
           ],
         },
@@ -189,7 +190,9 @@ describe("withRuleChecks", () => {
     };
     const merged = withRuleChecks(misfiled, llm({}));
     expect(merged.findings.some((f) => /applicant name/i.test(f.title))).toBe(false);
-    expect(merged.comparison.find((r) => r.field === "application_date")!.status).toBe("mismatch");
+    const dates = merged.comparison.find((r) => r.field === "application_date")!;
+    expect(dates.status).toBe("mismatch");
+    expect(dates.cells.find((c) => c.documentId === "bank")!.value).toBe("06 November 2026");
   });
 
   it("ignores document ids the model made up when deciding coverage", () => {
