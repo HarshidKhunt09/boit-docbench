@@ -2,14 +2,24 @@
   "name": "docbench",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/shared", "apps/api", "apps/web"],
-  "engines": { "node": ">=22.5" },
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
   "scripts": {
+    "postinstall": "npm run build -w @docbench/shared",
+    "predev": "npm run build -w @docbench/shared",
     "dev": "concurrently -k -n api,web -c cyan,magenta \"npm run dev -w @docbench/api\" \"npm run dev -w @docbench/web\"",
     "build": "npm run build -w @docbench/shared && npm run build -w @docbench/api && npm run build -w @docbench/web",
     "start": "npm run start -w @docbench/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "pretest": "npm run build -w @docbench/shared",
+    "pretypecheck": "npm run build -w @docbench/shared"
   },
   "devDependencies": {
     "concurrently": "^9.2.0",
