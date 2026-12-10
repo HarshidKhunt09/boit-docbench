@@ -78,6 +78,20 @@ describe("text extractor and chunking", () => {
     expect(ctx.sections.some((s) => s.text.includes("Clause 2350-A. Maximum unsecured exposure"))).toBe(true);
   });
 
+  it("keeps within the budget even when the first chunk alone is larger", () => {
+    const text = Array.from({ length: 100 }, (_, i) => `line number ${i + 1} with some text`).join("\n");
+    const chunks = [
+      { seq: 0, locatorStart: "line 1", locatorEnd: "line 100", text },
+      { seq: 1, locatorStart: "line 101", locatorEnd: "line 101", text: "tail" },
+    ];
+    const ctx = selectContext("anything", chunks, 1000);
+    expect(ctx.charsUsed).toBeLessThanOrEqual(1000);
+    expect(ctx.truncated).toBe(true);
+    expect(ctx.sections[0]!.text.endsWith("text")).toBe(true); // cut at a line break
+    const kept = ctx.sections[0]!.text.split("\n").length;
+    expect(ctx.sections[0]!.locator).toBe(`lines 1–${kept}`);
+  });
+
   it("sends small documents whole", () => {
     const ctx = selectContext("anything", [{ seq: 0, locatorStart: "line 1", locatorEnd: "line 3", text: "a\nb\nc" }], 12_000);
     expect(ctx).toMatchObject({ truncated: false, chunksUsed: 1, chunksTotal: 1 });
