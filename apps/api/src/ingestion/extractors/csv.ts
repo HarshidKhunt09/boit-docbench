@@ -6,7 +6,8 @@ export const extractCsv: Extractor = async ({ text }) => {
   const source = (text ?? "").trim();
   if (!source) throw new RejectionError("NO_TEXT", "The CSV file contains no rows.");
   const parsed = Papa.parse<string[]>(source, { skipEmptyLines: true });
-  const fatal = parsed.errors.find((e) => e.type === "Quotes" || e.type === "Delimiter");
+  // a single-column CSV has no delimiter to detect; Papa then falls back to "," which is right
+  const fatal = parsed.errors.find((e) => e.type === "Quotes" || (e.type === "Delimiter" && e.code !== "UndetectableDelimiter"));
   if (fatal) {
     const row = typeof fatal.row === "number" ? ` near row ${fatal.row + 1}` : "";
     throw new RejectionError("UNREADABLE", `The CSV could not be parsed${row}: ${fatal.message.toLowerCase()}.`);

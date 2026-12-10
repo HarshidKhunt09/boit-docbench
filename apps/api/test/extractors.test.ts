@@ -36,6 +36,16 @@ describe("csv extractor", () => {
     expect(segments[4]).toMatchObject({ locator: "row 5", text: "Northwind Bakery Pvt Ltd,FY2025-26,revenue,19200000,audited" });
   });
 
+  it("accepts a single-column CSV", async () => {
+    const res = await extractCsv({ format: "csv", buffer: Buffer.alloc(0), text: "invoice_id\nINV-001\nINV-002\n" });
+    expect(res.warnings).toEqual([]);
+    expect(buildSegments(res.units).map((s) => [s.locator, s.text])).toEqual([
+      ["row 1", "invoice_id"],
+      ["row 2", "INV-001"],
+      ["row 3", "INV-002"],
+    ]);
+  });
+
   it("rejects a CSV with broken quoting", async () => {
     await expect(extractCsv({ format: "csv", buffer: Buffer.alloc(0), text: text("invalid/malformed.csv") })).rejects.toBeInstanceOf(RejectionError);
   });
