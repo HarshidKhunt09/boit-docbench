@@ -13,6 +13,7 @@ import type { AnalysisRepo, DocumentRepo } from "../db/repositories.js";
 import { AppError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
 import type { LlmProvider, RawSource } from "./providers/types.js";
+import { withRuleChecks } from "./ruleChecks.js";
 import { selectContext } from "./selectContext.js";
 import { CitationVerifier } from "./verifyCitations.js";
 
@@ -63,7 +64,7 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
     );
 
     // 4. cross-document pass: facts tagged with documentId, no raw text
-    const cross = await deps.provider.analyseAcrossDocuments({
+    const crossInput = {
       instruction,
       documents: documents.map((d, i) => ({
         id: d.id,
@@ -72,7 +73,10 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
         summary: perDocRaw[i]!.summary,
         facts: perDocRaw[i]!.facts,
       })),
-    });
+    };
+    const llmCross = await deps.provider.analyseAcrossDocuments(crossInput);
+    // the mock already is the rule engine; for LLMs the rules act as a safety net
+    const cross = deps.provider.name === "mock" ? llmCross : withRuleChecks(crossInput, llmCross);
 
     // 5. verify every citation against the stored full text
     const verifier = new CitationVerifier(

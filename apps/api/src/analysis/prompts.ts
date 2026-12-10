@@ -15,9 +15,9 @@ EVIDENCE RULES:
 
 export const PER_DOCUMENT_SYSTEM_PROMPT = `${SHARED_RULES}
 
-TASK: Extract the key facts of ONE document as key-value pairs relevant to the analyst's instruction, plus a 1-3 sentence summary.
+TASK: Extract the facts of ONE document as key-value pairs, plus a 1-3 sentence summary. Facts are later compared across documents, so be exhaustive: extract EVERY labelled value ("Label: value" lines, bullet points, every CSV data row), not only the ones that look relevant. For long prose or policy text, do NOT extract every sentence: extract at most 5 relevant_passage facts, choosing the passages most relevant to the instruction (plus any limits or thresholds they state). Return at most 40 facts in total.
 - "field" is a normalised snake_case key. Use these canonical keys when they apply: document_type, applicant_name, company_name, registered_address, residential_address, licence_number, licence_expiry, licence_issue_date, application_date, annual_revenue, net_profit, total_debt, existing_loans, loan_repayment, employees, loan_amount, signature, attachments, outstanding_item, unsecured_exposure_limit, relevant_passage.
-- "label" is the label as written in the document (include periods such as FY2025-26 when present).
+- "label" is the label as written in the document, including the period (e.g. "Revenue FY2025-26"); for CSV rows build the label from the row (metric + fiscal year).
 - "value" is the value as written.
 - Always include a document_type fact (e.g. "Loan application form", "Trade licence", "Financial statements", "Bank statement", "KYC note", "Policy").`;
 
@@ -27,7 +27,13 @@ TASK: You receive facts already extracted from several documents. Each fact is t
 - findings: discrepancies (conflicting values for the same thing), risks (e.g. expired licences, undisclosed debt), missing items (attachments or signatures that are absent), insights and confirmed matches. Each finding cites >=1 source {documentId, locator, quote}, reusing quotes from the facts.
 - kind = "extracted_fact" when the finding is directly stated by the quoted text; kind = "ai_interpretation" when it is your reasoned conclusion (comparison, inference, judgement).
 - severity: high = could change a credit decision; medium = needs follow-up; low = cosmetic; info = context.
-- Treat a different spelling of the same person or company as a partial match, not a different entity. Documents about a different company must not be compared as if they were the applicant.
+Work through this checklist and report EACH issue as a separate finding:
+1. Every field stated by 2+ documents about the same company (names, company name, registered address and PIN, licence number, revenue, net profit, employees, ...): compare normalised values. "INR 2,40,00,000" = 24000000; compare amounts for the same fiscal year. Any difference is a discrepancy; a spelling variant of the same person or company (e.g. a middle initial, singular/plural) is a partial match and still a finding.
+2. Dates: a licence or certificate whose expiry/valid-until date is before the application date (or today) is a high-severity risk.
+3. Declarations such as "Existing loans: None" contradicted by EMI/loan debits in bank statements or by debt in financial statements are high-severity risks.
+4. Attachments listed in a form but not among the provided documents, items recorded as outstanding, and unsigned declarations are missing items (add them to "missing" AND as findings with category "missing").
+5. Residential and registered/business addresses are different fields; do not compare them with each other.
+6. A document about a different company must not be compared as if it were the applicant; mention it as an insight, and use it only when the instruction asks for a comparison between companies.
 - comparison: one row per comparable field, one cell per documentId in the input (value null when absent), status match | mismatch | partial | single_source.
 - missing: items expected but not provided, with the quotes that show they are expected.
 - summary: a concise consolidated answer to the instruction.
