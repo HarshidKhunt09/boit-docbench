@@ -14,7 +14,7 @@ import { AppError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
 import { mapSettled } from "../lib/concurrency.js";
 import { logger } from "../lib/logger.js";
-import { normalizeText } from "../lib/normalize.js";
+import { formatIndian, normalizeText, parseAmount } from "../lib/normalize.js";
 import { toSentenceCase } from "../lib/text.js";
 import { canonicalField, missingKey } from "./providers/mock/fields.js";
 import type { CrossDocumentOutput, LlmProvider, RawFact, RawSource } from "./providers/types.js";
@@ -40,6 +40,12 @@ const deadlineError = (ms: number): AppError =>
 
 const reasonOf = (err: unknown): string =>
   err instanceof AppError ? err.message : err instanceof Error && err.message ? err.message : "unknown error";
+
+/** Comparison rows whose values are rupee amounts. */
+const CURRENCY_FIELDS = new Set([
+  "annual_revenue", "net_profit", "total_debt", "cash_and_equivalents", "loan_amount", "existing_loans",
+  "unsecured_exposure_limit", "opening_balance", "closing_balance", "total_credits", "total_debits", "average_balance",
+]);
 
 const INTERPRETED_CATEGORIES = new Set<Finding["category"]>(["discrepancy", "risk", "insight"]);
 
@@ -194,9 +200,24 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
     }
     if (sourceless > 0) warnings.push(`${sourceless} finding(s) without a valid source document were discarded.`);
 
-    const comparison: ComparisonRow[] = cross.comparison.map((row) => {
+    // one row per field: the first row for a canonical field (or the same label) wins
+    const seenRows = new Set<string>();
+    const uniqueRows = cross.comparison.filter((row) => {
+      const keys = [`f:${canon(row.field)}`, `l:${row.label.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()}`];
+      if (keys.some((k) => seenRows.has(k))) return false;
+      keys.forEach((k) => seenRows.add(k));
+      return true;
+    });
+    const comparison: ComparisonRow[] = uniqueRows.map((row) => {
       const byDoc = new Map(row.cells.map((c) => [c.documentId, c]));
       const field = canon(row.field);
+      const currency = CURRENCY_FIELDS.has(canon(row.field.replace(/^company_/, "")));
+      // money in one format across cells: "19200000" and "₹1.92 Cr" both read "INR 1,92,00,000"
+      const displayValue = (value: string): string => {
+        if (!currency || !/\d/.test(value)) return value;
+        const n = parseAmount(value);
+        return n === null ? value : `INR ${formatIndian(n)}`;
+      };
       return {
         field: row.field,
         label: toSentenceCase(row.label),
@@ -205,13 +226,15 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
         cells: documents.map((d) => {
           const c = byDoc.get(d.id);
           if (!c || c.value === null) return { documentId: d.id, value: null, source: null };
-          if (c.quote) return { documentId: d.id, value: c.value, source: verifier.verify({ documentId: d.id, locator: c.locator ?? "", quote: c.quote }) };
+          if (c.quote) {
+            return { documentId: d.id, value: displayValue(c.value), source: verifier.verify({ documentId: d.id, locator: c.locator ?? "", quote: c.quote }) };
+          }
           // a value without a quote is shown only when a fact of this document backs it
           const candidates = (factsByDoc.get(d.id) ?? []).filter((x) => x.field === field);
           const backing =
             candidates.find((x) => normalizeText(x.f.value) === normalizeText(c.value!)) ?? (candidates.length === 1 ? candidates[0] : undefined);
           return backing
-            ? { documentId: d.id, value: backing.f.value, source: factSource(d.id, backing.f) }
+            ? { documentId: d.id, value: displayValue(backing.f.value), source: factSource(d.id, backing.f) }
             : { documentId: d.id, value: null, source: null };
         }),
       };

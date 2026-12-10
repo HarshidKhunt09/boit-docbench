@@ -169,6 +169,8 @@ describe("DocBench API (end to end, mock provider)", () => {
     find(/different company/i);
     const revenue = result.comparison.find((r) => r.field === "annual_revenue")!;
     expect(revenue.cells.find((c) => c.documentId === idOf("05-competitor-financials.csv"))!.value).toBeNull();
+    expect(revenue.cells.find((c) => c.documentId === idOf("03-financial-statements.csv"))!.value).toBe("INR 1,92,00,000");
+    expect(new Set(result.comparison.map((r) => r.field)).size).toBe(result.comparison.length);
   });
 
   it("warns that the large policy document was truncated", () => {
