@@ -179,7 +179,7 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
         const b = parseAmount(differing[0]!.fact.value);
         if (a && b) extra = ` The declared figure is ${(((a - b) / b) * 100).toFixed(1)}% ${a > b ? "higher" : "lower"} than the documented figure${refFy ? ` for ${refFy}` : ""}.`;
       }
-      if (note) extra += ` ${note}.`;
+      if (note && rule.kind !== "amount") extra += ` ${note}.`;
       findings.push({
         category: "discrepancy",
         severity: level === "mismatch" ? rule.mismatch : rule.partial,
@@ -361,8 +361,14 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
 
   const financialFocus = /financ|compar|position|revenue|profit|debt|margin|perform/.test(instruction);
   const dateFocus = /date|deadline|expir|obligat|timeline|due|emi|repay|covenant|renew/.test(instruction);
+  const beforeEmphasis = findings.length;
   if (financialFocus) financialComparison(docs, comparison, findings);
   if (dateFocus) dateTimeline(related, findings);
+  // findings answering the instruction directly are shown first
+  const pinned = new Set<RawFinding>([
+    ...findings.slice(beforeEmphasis),
+    ...findings.filter((f) => f.sources.some((s) => limits.some((l) => l.f.quote === s.quote))),
+  ]);
 
   /* ---------- order & summary ---------- */
   const categoryOrder: FindingCategory[] = dateFocus
@@ -371,7 +377,9 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
       ? ["discrepancy", "insight", "risk", "missing", "match"]
       : ["discrepancy", "risk", "missing", "insight", "match"];
   findings.sort(
-    (a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category),
+    (a, b) =>
+      Number(pinned.has(b)) - Number(pinned.has(a)) ||
+      SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category),
   );
 
   const count = (c: FindingCategory): number => findings.filter((f) => f.category === c).length;

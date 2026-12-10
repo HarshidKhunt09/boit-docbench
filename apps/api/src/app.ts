@@ -1,27 +1,28 @@
 import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
-import type { ProviderName } from "@docbench/shared";
 import type { AppConfig } from "./config.js";
 import type { Db } from "./db/client.js";
 import { createAnalysisRepo, createDocumentRepo } from "./db/repositories.js";
 import { errorHandler, notFoundHandler } from "./http/middleware/errors.js";
+import { analysesRouter } from "./http/routes/analyses.js";
 import { documentsRouter } from "./http/routes/documents.js";
 import { healthRouter } from "./http/routes/health.js";
 import { createExtractors, type OcrEngine } from "./ingestion/extractors/index.js";
+import type { LlmProvider } from "./analysis/providers/types.js";
 
 export interface AppDeps {
   config: AppConfig;
   db: Db;
   ocr: OcrEngine;
-  provider: { name: ProviderName; model: string };
+  provider: LlmProvider;
 }
 
 /** Build the Express app. All dependencies are injected so tests can swap them. */
 export function createApp(deps: AppDeps): Express {
   const { config, db } = deps;
   const documents = createDocumentRepo(db);
-  createAnalysisRepo(db);
+  const analyses = createAnalysisRepo(db);
 
   const app = express();
   app.disable("x-powered-by");
@@ -37,6 +38,17 @@ export function createApp(deps: AppDeps): Express {
       extractors: createExtractors(deps.ocr),
       maxFileBytes: Math.round(config.maxFileMb * 1024 * 1024),
       maxFiles: config.maxFiles,
+    }),
+  );
+
+  app.use(
+    "/api/analyses",
+    analysesRouter({
+      documents,
+      analyses,
+      provider: deps.provider,
+      maxDocChars: config.maxDocChars,
+      rateLimitPerMinute: config.analysisRateLimitPerMinute,
     }),
   );
 

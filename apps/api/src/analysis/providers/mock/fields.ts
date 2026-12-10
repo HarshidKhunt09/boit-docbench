@@ -66,7 +66,10 @@ export function canonicalField(label: string): string {
 }
 
 /** "FY2025-26" from a label or quote, if any. */
-export const fiscalYearOf = (s: string): string | null => /\bFY\s?(\d{4}-\d{2})\b/i.exec(s)?.[1] ?? null;
+export const fiscalYearOf = (s: string): string | null => {
+  const m = /\bFY\s?(\d{4}-\d{2})\b/i.exec(s);
+  return m ? `FY${m[1]}` : null;
+};
 
 export const humanise = (snake: string): string => {
   const s = snake.replace(/_/g, " ");
