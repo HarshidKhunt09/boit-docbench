@@ -188,7 +188,7 @@ function reducer(state: WorkbenchState, action: Action): WorkbenchState {
     case "runStart":
       return { ...state, run: { status: "running", startedAt: action.startedAt, request: action.request } };
     case "runDone":
-      return { ...state, run: { status: "done" }, result: action.result, history: null };
+      return { ...state, run: { status: "done" }, result: action.result };
     case "runFailed":
       return { ...state, run: { status: "error", error: action.error, request: action.request } };
     case "dismissError":
@@ -277,6 +277,10 @@ export function useWorkbench() {
   useEffect(() => {
     void refreshHealth();
     void loadDocuments();
+    api
+      .listAnalyses()
+      .then((items) => dispatch({ type: "history", items }))
+      .catch((err: unknown) => dispatch({ type: "historyFailed", message: api.toApiError(err).message }));
   }, [refreshHealth, loadDocuments]);
 
   /** Client-side pre-checks mirror the server's cheap checks so one bad file never sinks a batch. */
@@ -386,6 +390,11 @@ export function useWorkbench() {
     try {
       const result = await api.createAnalysis(request);
       dispatch({ type: "runDone", result });
+      try {
+        dispatch({ type: "history", items: await api.listAnalyses() });
+      } catch {
+        // The sidebar list is secondary; it keeps its previous content.
+      }
     } catch (err) {
       const e = api.toApiError(err);
       dispatch({ type: "runFailed", error: { code: e.code, message: e.message }, request });
@@ -401,6 +410,12 @@ export function useWorkbench() {
   const retry = useCallback(() => {
     const s = stateRef.current;
     if (s.run.status === "error") void runAnalysis(s.run.request);
+  }, [runAnalysis]);
+
+  const rerun = useCallback(() => {
+    const s = stateRef.current;
+    if (!s.result || s.run.status === "running") return;
+    void runAnalysis({ instruction: s.result.instruction, documentIds: s.result.documents.map((d) => d.id) });
   }, [runAnalysis]);
 
   const loadHistory = useCallback(async () => {
@@ -438,6 +453,7 @@ export function useWorkbench() {
       deleteDocument,
       analyse,
       retry,
+      rerun,
       loadHistory,
       setHistoryOpen,
       openAnalysis,
@@ -460,7 +476,7 @@ export function useWorkbench() {
         dispatch({ type: "openViewer", target: { documentId, quote: null, locator: null, verified: null } }),
       setViewerOpen: (open: boolean) => dispatch({ type: "setViewerOpen", open }),
     }),
-    [refreshHealth, loadDocuments, uploadFiles, deleteDocument, analyse, retry, loadHistory, setHistoryOpen, openAnalysis],
+    [refreshHealth, loadDocuments, uploadFiles, deleteDocument, analyse, retry, rerun, loadHistory, setHistoryOpen, openAnalysis],
   );
 
   return { state, actions };

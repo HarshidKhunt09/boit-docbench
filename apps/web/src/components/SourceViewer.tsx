@@ -5,7 +5,7 @@ import * as api from "../api/client";
 import type { ViewerTarget } from "../state/useWorkbench";
 import { documentShape, formatNumber, plural } from "../lib/format";
 import { findQuoteInSegments, splitByRange } from "../lib/highlight";
-import { FormatBadge } from "./ui/FormatBadge";
+import { FileTile } from "./ui/FileTile";
 import { Spinner } from "./ui/Spinner";
 import { EmptyState } from "./ui/EmptyState";
 import { UnverifiedTag } from "./ui/Tag";
@@ -77,16 +77,15 @@ export function SourceViewer({
   }, [doc, match, target?.nonce]);
 
   const header = (
-    <div className="viewer__head">
-      <div className="viewer__title">
+    <div className="pane__head">
+      {doc ? (
+        <p className="viewer__doc" title={doc.originalName}>
+          <FileTile format={doc.format} size="sm" />
+          <span className="viewer__name">{doc.originalName}</span>
+        </p>
+      ) : (
         <h2 className="pane__title">Source viewer</h2>
-        {doc && (
-          <p className="viewer__doc" title={doc.originalName}>
-            <FormatBadge format={doc.format} />
-            <span className="viewer__name">{doc.originalName}</span>
-          </p>
-        )}
-      </div>
+      )}
       <button ref={closeRef} type="button" className="icon-btn" aria-label="Close source viewer" title="Close (Esc)" onClick={onClose}>
         <X size={16} aria-hidden />
       </button>

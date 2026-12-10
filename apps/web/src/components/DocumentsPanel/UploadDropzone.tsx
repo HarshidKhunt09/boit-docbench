@@ -1,22 +1,14 @@
 import { useRef, useState, type DragEvent } from "react";
-import { Upload } from "lucide-react";
+import { Plus } from "lucide-react";
 
-const ACCEPT = ".pdf,.txt,.md,.csv,.png,.jpg,.jpeg";
+export const ACCEPT = ".pdf,.txt,.md,.csv,.png,.jpg,.jpeg";
 
-export function UploadDropzone({
-  onFiles,
-  limitsText,
-  compact,
-}: {
-  onFiles: (files: File[]) => void;
-  limitsText: string;
-  compact: boolean;
-}) {
+export function UploadDropzone({ onFiles, limitsText }: { onFiles: (files: File[]) => void; limitsText: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const depth = useRef(0);
 
-  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+  const onDrop = (e: DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
     depth.current = 0;
     setOver(false);
@@ -25,30 +17,29 @@ export function UploadDropzone({
   };
 
   return (
-    <div
-      className={`dropzone${over ? " dropzone--over" : ""}${compact ? " dropzone--compact" : ""}`}
-      onDragEnter={(e) => {
-        e.preventDefault();
-        depth.current += 1;
-        setOver(true);
-      }}
-      onDragOver={(e) => e.preventDefault()}
-      onDragLeave={() => {
-        depth.current -= 1;
-        if (depth.current <= 0) setOver(false);
-      }}
-      onDrop={onDrop}
-    >
-      <Upload size={compact ? 15 : 18} className="dropzone__icon" aria-hidden />
-      <div className="dropzone__text">
-        <span>
-          Drop files or{" "}
-          <button type="button" className="link" onClick={() => input.current?.click()}>
-            browse
-          </button>
+    <>
+      <button
+        type="button"
+        className={`dropzone${over ? " is-over" : ""}`}
+        onClick={() => input.current?.click()}
+        onDragEnter={(e) => {
+          e.preventDefault();
+          depth.current += 1;
+          setOver(true);
+        }}
+        onDragOver={(e) => e.preventDefault()}
+        onDragLeave={() => {
+          depth.current -= 1;
+          if (depth.current <= 0) setOver(false);
+        }}
+        onDrop={onDrop}
+      >
+        <Plus size={16} strokeWidth={1.75} aria-hidden />
+        <span className="dropzone__text">
+          <span className="dropzone__title">{over ? "Release to add" : "Add files or drop here"}</span>
+          <span className="dropzone__limits">{limitsText}</span>
         </span>
-        <span className="dropzone__limits">{limitsText}</span>
-      </div>
+      </button>
       <input
         ref={input}
         id="file-input"
@@ -64,6 +55,6 @@ export function UploadDropzone({
           if (files.length) onFiles(files);
         }}
       />
-    </div>
+    </>
   );
 }

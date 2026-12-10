@@ -1,16 +1,16 @@
 export const PRESETS = [
-  { label: "Compare all documents", text: "Compare information across all documents" },
+  { label: "Compare all", text: "Compare information across all documents" },
   {
-    label: "Application vs supporting docs",
+    label: "Inconsistencies",
     text: "Identify inconsistencies between the application form and supporting documents",
   },
   {
-    label: "Dates, obligations & values",
+    label: "Dates & obligations",
     text: "Extract key dates, obligations, financial values and missing information",
   },
-  { label: "Compare company financials", text: "Compare the financial position of the companies" },
+  { label: "Financial position", text: "Compare the financial position of the companies" },
   {
-    label: "Names, addresses, licences, revenue",
+    label: "Names, addresses & licences",
     text: "Highlight discrepancies in names, addresses, licence details or revenue figures",
   },
 ] as const;

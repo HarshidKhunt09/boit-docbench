@@ -1,72 +1,64 @@
-/* Design tokens. Status colours appear only inside small tags and dots. */
+/*
+ * Design tokens. Near-monochrome: white content, a light grey sidebar,
+ * deep ink-navy for primary actions. The teal accent is reserved for the
+ * logo mark. Status colours appear only in small tags and dots.
+ */
 :root {
-  /* Surfaces */
-  --paper: #f6f4ef;
-  --paper-deep: #eeebe3;
-  --panel: #ffffff;
-  --panel-muted: #fbfaf7;
-  --hover: #f3f1ec;
+  --bg: #ffffff;
+  --side: #f7f7f8;
+  --sub: #fafafb;
+  --hover: #f2f3f5;
+  --pressed: #ebecef;
 
-  /* Ink */
-  --ink: #1c1f24;
-  --ink-2: #474c55;
-  --ink-3: #6b7079;
-  --ink-4: #9a9ea6;
+  --ink: #14171f;
+  --ink-2: #3b404a;
+  --ink-3: #5e6470;
+  --ink-4: #8a909a;
 
-  /* Lines */
-  --line: #e4e1d9;
-  --line-strong: #d3cfc5;
+  --line: #e7e8eb;
+  --line-strong: #d5d7dc;
 
-  /* Primary */
-  --teal: #0f5e5a;
-  --teal-hover: #0b4a47;
-  --teal-soft: #e6f0ef;
-  --teal-ring: rgba(15, 94, 90, 0.28);
+  --primary: #111a2e;
+  --primary-hover: #1d2840;
+  --ring: rgba(17, 26, 46, 0.25);
+  --accent: #0e7c74;
+  --select: #eef0f4;
 
-  /* Status */
-  --red: #b42318;
-  --red-soft: #fdf1ef;
-  --red-tint: #fdf6f4;
-  --amber: #b54708;
-  --amber-soft: #fef4e6;
-  --green: #067647;
-  --green-soft: #ecf7f1;
-  --slate: #475467;
-  --slate-soft: #eef0f3;
-  --mark: #fde9a8;
-  --mark-ring: #e9b949;
+  --red: #c2382f;
+  --red-bg: #fdf3f2;
+  --red-line: #f3d2ce;
+  --red-tint: #fffafa;
+  --amber: #b4690e;
+  --amber-bg: #fef8ec;
+  --amber-line: #f2dcb5;
+  --green: #1e7b4a;
+  --green-bg: #f0f8f3;
+  --green-line: #cbe6d6;
+  --slate: #5e6470;
+  --slate-bg: #f3f4f6;
+  --slate-line: #e0e2e6;
 
-  /* Type */
-  --font-ui: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --fs-xs: 11px;
-  --fs-sm: 12px;
-  --fs-base: 13px;
-  --fs-md: 14px;
-  --fs-lg: 16px;
-  --fs-xl: 19px;
-  --lh: 1.5;
+  --mark: #fdeeb0;
+  --mark-edge: #efc443;
 
-  /* Shape */
-  --radius: 10px;
-  --radius-sm: 6px;
-  --radius-xs: 4px;
-  --shadow-float: 0 1px 2px rgba(28, 31, 36, 0.06), 0 8px 24px rgba(28, 31, 36, 0.12);
-  --shadow-drawer: -12px 0 32px rgba(28, 31, 36, 0.14);
+  --font-ui: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-24: 24px;
 
-  /* Spacing (4px grid) */
-  --s1: 4px;
-  --s2: 8px;
-  --s3: 12px;
-  --s4: 16px;
-  --s5: 20px;
-  --s6: 24px;
-  --s8: 32px;
+  --r-control: 6px;
+  --r-card: 8px;
+  --shadow-pop: 0 8px 24px rgba(15, 17, 21, 0.08), 0 1px 2px rgba(15, 17, 21, 0.05);
+  --shadow-drawer: -8px 0 24px rgba(15, 17, 21, 0.08);
 
-  /* Layout */
-  --topbar-h: 52px;
-  --docs-w: 300px;
-  --viewer-w: 380px;
+  --top-h: 56px;
+  --side-w: 296px;
+  --viewer-w: 420px;
+  --control-h: 32px;
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --t: 150ms;
 }

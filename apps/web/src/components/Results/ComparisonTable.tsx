@@ -28,7 +28,7 @@ export function ComparisonTable({ result, onOpen }: { result: AnalysisResult; on
   const rows = [...result.comparison].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
 
   return (
-    <div className="table-wrap">
+    <div className="table-wrap cmp-wrap">
       <table className="cmp">
         <thead>
           <tr>

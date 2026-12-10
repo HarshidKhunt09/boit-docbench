@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AnalysisResult, SourceRef } from "@docbench/shared";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, RotateCw } from "lucide-react";
 import { formatDuration, formatRelative, providerLabel } from "../../lib/format";
 import { Tabs, type TabDef } from "../ui/Tabs";
 import { KindTag } from "../ui/Tag";
@@ -18,9 +18,11 @@ export function ResultsView({
   stale,
   onOpenSource,
   onOpenDoc,
+  onRerun,
 }: {
   result: AnalysisResult;
   stale: boolean;
+  onRerun: () => void;
   onOpenSource: (s: SourceRef) => void;
   onOpenDoc: (id: string) => void;
 }) {
@@ -45,9 +47,9 @@ export function ResultsView({
     <section className={`card results${stale ? " results--stale" : ""}`} aria-label="Analysis results">
       <header className="results__head">
         <div className="results__title">
-          <p className="results__eyebrow">Result · {formatRelative(result.createdAt)}</p>
-          <h2 className="results__instruction">{result.instruction}</h2>
+                    <h2 className="results__instruction">{result.instruction}</h2>
           <p className="results__meta">
+            <span>{formatRelative(result.createdAt)}</span>
             <span>{providerLabel(result.provider, result.model)}</span>
             <span className="num">{formatDuration(stats.durationMs)}</span>
             <span>{result.documents.length} documents</span>
@@ -65,7 +67,12 @@ export function ResultsView({
             )}
           </p>
         </div>
-        <CopyMenu result={result} />
+        <div className="results__actions">
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onRerun} disabled={stale} title="Run the same instruction on the same documents again">
+            <RotateCw size={14} aria-hidden /> Re-run
+          </button>
+          <CopyMenu result={result} />
+        </div>
       </header>
       <div className="legend" aria-label="Legend">
         <span>

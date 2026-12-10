@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Copy, FileJson, FileText } from "lucide-react";
+import { ChevronDown, Copy, FileJson } from "lucide-react";
 import type { AnalysisResult } from "@docbench/shared";
 import { analysisToJson, analysisToMarkdown } from "../../lib/markdown";
 import { copyText } from "../../lib/clipboard";
 import { useToast } from "../ui/Toast";
 
+/** Split button: main action copies Markdown, the caret offers JSON. */
 export function CopyMenu({ result }: { result: AnalysisResult }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -33,19 +34,23 @@ export function CopyMenu({ result }: { result: AnalysisResult }) {
   };
 
   return (
-    <div className="menu" ref={root}>
-      <button type="button" className="btn btn--secondary btn--sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Copy size={14} aria-hidden /> Copy <ChevronDown size={13} aria-hidden />
+    <div className="split" ref={root}>
+      <button type="button" className="btn btn--secondary btn--sm split__main" onClick={() => void copy("md")}>
+        <Copy size={14} aria-hidden /> Copy Markdown
+      </button>
+      <button
+        type="button"
+        className="btn btn--secondary btn--sm split__caret"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="More copy formats"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <ChevronDown size={14} aria-hidden />
       </button>
       {open && (
         <div className="menu__list" role="menu">
-          <button type="button" role="menuitem" autoFocus onClick={() => void copy("md")}>
-            <FileText size={14} aria-hidden />
-            <span>
-              Copy as Markdown<small>Case note with sources</small>
-            </span>
-          </button>
-          <button type="button" role="menuitem" onClick={() => void copy("json")}>
+          <button type="button" role="menuitem" autoFocus onClick={() => void copy("json")}>
             <FileJson size={14} aria-hidden />
             <span>
               Copy as JSON<small>Full structured result</small>

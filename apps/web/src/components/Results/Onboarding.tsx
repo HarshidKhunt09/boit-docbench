@@ -1,26 +1,55 @@
-export function Onboarding() {
-  const steps = [
-    { n: 1, title: "Add the case documents", body: "Drop PDFs, text, CSVs or scanned images on the left. Each file is read and checked; unusable files are listed with the reason." },
-    { n: 2, title: "Describe the check", body: "Write what to look for, or start from an example such as comparing the application form with its supporting documents." },
-    { n: 3, title: "Review cited findings", body: "Every finding links to the exact quote in its source. Click a source to see it highlighted, then copy the result as Markdown or JSON." },
-  ];
+import { ChevronRight } from "lucide-react";
+
+const PIPELINE = ["Extract text", "Per-document facts", "Cross-check", "Verify citations"] as const;
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** Empty state before the first run: what happens, and a faint preview of what comes back. */
+export function Onboarding({ hasDocuments }: { hasDocuments: boolean }) {
   return (
-    <section className="onboarding" aria-label="How DocBench works">
-      <ol className="onboarding__steps">
-        {steps.map((s) => (
-          <li key={s.n}>
-            <span className="onboarding__n num">{s.n}</span>
-            <div>
-              <p className="onboarding__title">{s.title}</p>
-              <p className="onboarding__body">{s.body}</p>
-            </div>
-          </li>
+    <section className="card intro" aria-labelledby="intro-heading">
+      <div className="intro__text">
+        <h2 id="intro-heading" className="intro__title">
+          {hasDocuments ? "Ready when you are" : "Add the case file to begin"}
+        </h2>
+        <p className="intro__body">
+          {hasDocuments ? (
+            <>
+              Choose a check above and press Analyse, or <kbd className="kbd">{isMac ? "⌘" : "Ctrl"} ↵</kbd>. Every finding links back to the
+              exact quote it came from.
+            </>
+          ) : (
+            <>
+              Drop PDFs, text, CSVs or scans into the documents panel. The sample loan case is in <code>test-files/valid</code>.
+            </>
+          )}
+        </p>
+        <ol className="intro__pipeline" aria-label="What an analysis does">
+          {PIPELINE.map((step, i) => (
+            <li key={step}>
+              {step}
+              {i < PIPELINE.length - 1 && <ChevronRight size={12} aria-hidden />}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="preview" aria-hidden>
+        <div className="preview__tabs">
+          <span className="is-on">Summary</span>
+          <span>Discrepancies</span>
+          <span>Comparison</span>
+          <span>Missing info</span>
+          <span>Key values</span>
+        </div>
+        {[72, 58, 64].map((w, i) => (
+          <div key={i} className="preview__row">
+            <span className="preview__dot" />
+            <span className="ghost" style={{ width: `${w}%` }} />
+            <span className="ghost ghost--tag" />
+            <span className="ghost ghost--chip" />
+            <span className="ghost ghost--chip" />
+          </div>
         ))}
-      </ol>
-      <p className="onboarding__note">
-        A synthetic loan case (application form, trade licence, financials, bank statement scan, KYC note and a large policy) is in{" "}
-        <code>test-files/valid</code>. Files that should be rejected are in <code>test-files/invalid</code>.
-      </p>
+      </div>
     </section>
   );
 }
