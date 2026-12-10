@@ -1,64 +1,124 @@
 /*
- * Design tokens. Near-monochrome: white content, a light grey sidebar,
- * deep ink-navy for primary actions. The teal accent is reserved for the
- * logo mark. Status colours appear only in small tags and dots.
+ * Design tokens (docs/DESIGN-SYSTEM.md). A calm monochrome tool: hierarchy
+ * comes from type, spacing and hairlines. Colour is reserved for status and
+ * appears only in small tags and dots.
  */
 :root {
+  /* Neutrals (cool zinc) */
   --bg: #ffffff;
-  --side: #f7f7f8;
-  --sub: #fafafb;
-  --hover: #f2f3f5;
-  --pressed: #ebecef;
+  --surface: #fafafb;
+  --muted: #f4f4f6;
+  --border: #e4e4e9;
+  --border-strong: #d4d4db;
+  --fg: #0b0b10;
+  --fg-2: #3f3f48;
+  --label: #55555f;
+  --subtle: #71717c;
+  --deco: #a1a1aa;
 
-  --ink: #14171f;
-  --ink-2: #3b404a;
-  --ink-3: #5e6470;
-  --ink-4: #8a909a;
+  /* Status (text / background / border / dot) */
+  --ok: #166534;   --ok-bg: #f0fdf4;   --ok-bd: #bbf7d0;   --ok-dot: #16a34a;
+  --bad: #b91c1c;  --bad-bg: #fef2f2;  --bad-bd: #fecaca;  --bad-dot: #dc2626;
+  --warn: #a16207; --warn-bg: #fffbeb; --warn-bd: #fde68a; --warn-dot: #d97706;
+  --info: #1e40af; --info-bg: #eff6ff; --info-bd: #bfdbfe; --info-dot: #2563eb;
 
-  --line: #e7e8eb;
-  --line-strong: #d5d7dc;
-
-  --primary: #111a2e;
-  --primary-hover: #1d2840;
-  --ring: rgba(17, 26, 46, 0.25);
-  --accent: #0e7c74;
-  --select: #eef0f4;
-
-  --red: #c2382f;
-  --red-bg: #fdf3f2;
-  --red-line: #f3d2ce;
-  --red-tint: #fffafa;
-  --amber: #b4690e;
-  --amber-bg: #fef8ec;
-  --amber-line: #f2dcb5;
-  --green: #1e7b4a;
-  --green-bg: #f0f8f3;
-  --green-line: #cbe6d6;
-  --slate: #5e6470;
-  --slate-bg: #f3f4f6;
-  --slate-line: #e0e2e6;
-
+  /* Source highlight */
   --mark: #fdeeb0;
   --mark-edge: #efc443;
 
-  --font-ui: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --fs-11: 11px;
+  /* Shape and elevation */
+  --r-sm: 6px;
+  --r: 8px;
+  --r-lg: 12px;
+  --sh-card: 0 1px 2px rgba(10, 10, 15, 0.04);
+  --sh-menu: 0 0 0 1px var(--border), 0 4px 12px rgba(10, 10, 15, 0.08);
+  --sh-pop: 0 0 0 1px var(--border), 0 12px 32px rgba(10, 10, 15, 0.12);
+  --focus: 0 0 0 2px #fff, 0 0 0 4px rgba(11, 11, 16, 0.28);
+
+  /* Layout */
+  --topbar: 56px;
+  --sidebar: 280px;
+  --viewer: 420px;
+  --content-max: 1040px;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --t: 150ms;
+
+  /* Type */
+  --font: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
   --fs-12: 12px;
   --fs-13: 13px;
   --fs-14: 14px;
+  --fs-16: 16px;
   --fs-24: 24px;
 
-  --r-control: 6px;
-  --r-card: 8px;
-  --shadow-pop: 0 8px 24px rgba(15, 17, 21, 0.08), 0 1px 2px rgba(15, 17, 21, 0.05);
-  --shadow-drawer: -8px 0 24px rgba(15, 17, 21, 0.08);
+  /*
+   * Legacy aliases. Area stylesheets not yet moved to the names above still
+   * resolve to the new palette through these. Remove once unused.
+   */
+  --side: var(--surface);
+  --sub: var(--surface);
+  --hover: var(--muted);
+  --pressed: #ececf0;
+  --ink: var(--fg);
+  --ink-2: var(--fg-2);
+  --ink-3: var(--label);
+  --ink-4: var(--subtle);
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+  --primary: var(--fg);
+  --primary-hover: #26262e;
+  --ring: rgba(11, 11, 16, 0.12);
+  --select: var(--muted);
+  --red: var(--bad);
+  --red-bg: var(--bad-bg);
+  --red-line: var(--bad-bd);
+  --red-tint: #fffafa;
+  --amber: var(--warn);
+  --amber-bg: var(--warn-bg);
+  --amber-line: var(--warn-bd);
+  --green: var(--ok);
+  --green-bg: var(--ok-bg);
+  --green-line: var(--ok-bd);
+  --slate: var(--label);
+  --slate-bg: var(--muted);
+  --slate-line: var(--border);
+  --font-ui: var(--font);
+  --fs-11: 12px;
+  --r-control: var(--r);
+  --r-card: var(--r-lg);
+  --shadow-pop: var(--sh-pop);
+  --shadow-drawer: -12px 0 32px rgba(10, 10, 15, 0.1);
+  --top-h: var(--topbar);
+  --side-w: var(--sidebar);
+  --viewer-w: var(--viewer);
+  --control-h: 36px;
+}
 
-  --top-h: 56px;
-  --side-w: 296px;
-  --viewer-w: 420px;
-  --control-h: 32px;
+/* Base type and rendering */
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--fs-14);
+  line-height: 20px;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+.num, .tabular { font-variant-numeric: tabular-nums; }
+:focus { outline: none; }
+:focus-visible { outline: none; box-shadow: var(--focus); }
 
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --t: 150ms;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

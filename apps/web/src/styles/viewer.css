@@ -1,0 +1,39 @@
+/* Source viewer pane and narrow-screen drawer. */
+/* ================================================================== */
+.viewer__doc { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.viewer__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer__stats { display: flex; gap: 12px; margin-bottom: 12px; color: var(--ink-3); font-size: var(--fs-12); }
+.viewer__quote { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--mark-edge); border-radius: var(--r-control); background: #fffbea; }
+.viewer__quote--missing { border-color: var(--line); background: var(--sub); }
+.viewer__quote-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; color: var(--ink-3); font-size: var(--fs-12); }
+.viewer__quote q { font-family: var(--font-mono); font-size: var(--fs-12); color: var(--ink); }
+.viewer__quote-note { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--amber); font-size: var(--fs-12); }
+.segments { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-control); overflow: hidden; }
+.segment { display: grid; grid-template-columns: 88px minmax(0, 1fr); }
+.segment + .segment { border-top: 1px solid var(--line); }
+.segment__loc {
+  padding: 8px 10px; background: var(--sub); border-right: 1px solid var(--line); color: var(--ink-4);
+  font-family: var(--font-mono); font-size: var(--fs-11); line-height: 20px; text-align: right;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.segment--hit .segment__loc { color: var(--ink); font-weight: 500; background: #fffbea; }
+.segment__text {
+  padding: 8px 12px; font-family: var(--font-mono); font-size: var(--fs-12); line-height: 20px;
+  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2);
+}
+mark { background: var(--mark); color: var(--ink); border-radius: 2px; box-shadow: 0 0 0 2px var(--mark); animation: mark-in 1s var(--ease); }
+@keyframes mark-in { 0% { box-shadow: 0 0 0 6px var(--mark-edge); } 100% { box-shadow: 0 0 0 2px var(--mark); } }
+.pane--viewer .empty { padding: 24px 0; }
+
+/* Drawer (narrow-screen viewer) */
+.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(15, 17, 21, 0.2); animation: fade 140ms; }
+@keyframes fade { from { opacity: 0; } }
+.pane--viewer.is-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 50; width: min(460px, 100vw);
+  box-shadow: var(--shadow-drawer); animation: drawer-in 180ms var(--ease);
+}
+@keyframes drawer-in { from { opacity: 0; transform: translateX(24px); } }
+@media (max-width: 799px) {
+  .pane--viewer.is-drawer { width: 100vw; }
+  .segment { grid-template-columns: 64px minmax(0, 1fr); }
+}
