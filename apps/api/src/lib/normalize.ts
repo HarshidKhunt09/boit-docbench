@@ -29,22 +29,47 @@ export const normalizeText = (s: string): string => normalizeForMatch(s).text;
 
 /* ----------------------------- amounts ----------------------------- */
 
-/** "INR 2,40,00,000" -> 24000000; "₹1.92 Cr" -> 19200000; "5 lakh" -> 500000; "None" -> 0. */
+const INR_MARKER = /₹|\binr\b|\brs\b\.?/i;
+const FOREIGN_CURRENCY = /[$€£¥]|\b(?:usd|eur|gbp|aed|sgd|jpy|cny|aud|cad|chf)\b/i;
+const UNIT_MULTIPLIER: Record<string, number> = {
+  crore: 1e7, crores: 1e7, cr: 1e7,
+  lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, l: 1e5,
+  million: 1e6, mn: 1e6, m: 1e6,
+  thousand: 1e3, k: 1e3,
+};
+
+/**
+ * An INR amount: "INR 2,40,00,000" -> 24000000; "₹1.92 Cr" -> 19200000; "5 lakh" -> 500000;
+ * "(2,00,000)" -> -200000; "None" -> 0. Returns null for anything that is not clearly an amount:
+ * a small bare number ("12 months") needs a currency marker, a unit, digit grouping or 4+ digits,
+ * and values in another currency ("USD 50,000") are never read as rupees.
+ */
 export function parseAmount(raw: string): number | null {
-  const s = raw.toLowerCase().replace(/₹|inr|rs\.?/g, " ").trim();
+  let s = raw.trim();
+  const inr = INR_MARKER.test(s);
+  if (!inr && FOREIGN_CURRENCY.test(s)) return null;
+  s = s.toLowerCase().replace(new RegExp(INR_MARKER.source, "gi"), " ").trim();
   if (/^(none|nil|no|not applicable|n\/a|-)\.?$/.test(s)) return 0;
-  const m = /(-?\d[\d,]*(?:\.\d+)?)\s*(crore|cr|lakh|lac|l|million|mn|m|k|thousand)?\b/.exec(s);
+  // accounting negatives: "(2,00,000)"
+  const parens = /^\(\s*([^()]*?)\s*\)$/.exec(s);
+  if (parens) s = parens[1]!;
+  const m = /(-?\d[\d,]*(?:\.\d+)?)\s*(crores?|cr|lakhs?|lacs?|l|million|mn|m|k|thousand)?\b/.exec(s);
   if (!m) return null;
+  const digits = m[1]!.replace(/[^\d]/g, "").length;
+  const unit = m[2] ?? "";
+  if (!inr && !unit && !m[1]!.includes(",") && digits < 4) return null;
   const n = Number(m[1]!.replaceAll(",", ""));
   if (!Number.isFinite(n)) return null;
-  const unit = m[2] ?? "";
-  const mult =
-    unit === "crore" || unit === "cr" ? 1e7
-    : unit === "lakh" || unit === "lac" || unit === "l" ? 1e5
-    : unit === "million" || unit === "mn" || unit === "m" ? 1e6
-    : unit === "k" || unit === "thousand" ? 1e3
-    : 1;
-  return Math.round(n * mult);
+  const value = Math.round(n * (UNIT_MULTIPLIER[unit] ?? 1));
+  return parens ? -Math.abs(value) : value;
+}
+
+/** A head count or other whole number: "42", "38 employees", "1,200" -> 1200. */
+export function parseCount(raw: string): number | null {
+  const m = /(?<![\d.])(\d[\d,]*)(?![\d.])/.exec(raw);
+  if (!m) return null;
+  const n = Number(m[1]!.replaceAll(",", ""));
+  return Number.isSafeInteger(n) ? n : null;
 }
 
 /** Indian digit grouping: 24000000 -> "2,40,00,000". */

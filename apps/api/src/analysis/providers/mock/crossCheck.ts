@@ -8,6 +8,7 @@ import {
   formatInr,
   isTransposition,
   parseAmount,
+  parseCount,
   parseDate,
   type MatchLevel,
 } from "../../../lib/normalize.js";
@@ -75,8 +76,9 @@ function compareValues(kind: Kind, a: string, b: string): MatchLevel {
     case "id": return compareIdentifiers(a, b);
     case "amount":
     case "count": {
-      const x = parseAmount(a);
-      const y = parseAmount(b);
+      const parse = kind === "amount" ? parseAmount : parseCount;
+      const x = parse(a);
+      const y = parse(b);
       if (x === null || y === null) return a.trim().toLowerCase() === b.trim().toLowerCase() ? "match" : "mismatch";
       return x === y ? "match" : "mismatch";
     }

@@ -7,6 +7,7 @@ import {
   isTransposition,
   normalizeText,
   parseAmount,
+  parseCount,
   parseDate,
 } from "../src/lib/normalize.js";
 
@@ -19,6 +20,25 @@ describe("normalisation", () => {
     expect(parseAmount("None")).toBe(0);
     expect(parseAmount("not a number")).toBeNull();
     expect(formatInr(24_000_000)).toBe("INR 2,40,00,000 (₹2.40 Cr)");
+  });
+
+  it("reads accounting negatives and unit plurals, and refuses things that are not INR amounts", () => {
+    expect(parseAmount("(2,00,000)")).toBe(-200_000);
+    expect(parseAmount("INR (2,00,000)")).toBe(-200_000);
+    expect(parseAmount("-2,00,000")).toBe(-200_000);
+    expect(parseAmount("12 lakhs")).toBe(1_200_000);
+    expect(parseAmount("2 crores")).toBe(20_000_000);
+    expect(parseAmount("12 months")).toBeNull();
+    expect(parseAmount("38")).toBeNull();
+    expect(parseAmount("Rs 38")).toBe(38);
+    expect(parseAmount("USD 50,000")).toBeNull();
+    expect(parseAmount("$1.2 million")).toBeNull();
+    expect(parseAmount("€ 9,000")).toBeNull();
+    expect(parseAmount("INR 41,50,000 (USD 50,000)")).toBe(4_150_000);
+    expect(parseCount("42")).toBe(42);
+    expect(parseCount("38 employees")).toBe(38);
+    expect(parseCount("1,200")).toBe(1_200);
+    expect(parseCount("none")).toBeNull();
   });
 
   it("parses common date formats to ISO", () => {
