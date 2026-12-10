@@ -1,30 +1,7 @@
 /*
- * Composer area: page header, instruction card, progress stepper,
+ * Composer area: instruction card, progress stepper,
  * first-run card and results skeleton. Uses tokens.css and primitives.css.
  */
-
-/* ================================================================== */
-/* Page header                                                        */
-/* ================================================================== */
-.case-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "title action" "meta meta";
-  align-items: center;
-  column-gap: 16px;
-  row-gap: 4px;
-}
-.case-head__title {
-  grid-area: title;
-  font-size: var(--fs-24); line-height: 32px; font-weight: 600; letter-spacing: -0.02em; color: var(--fg);
-}
-.case-head__meta {
-  grid-area: meta;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px;
-  font-size: var(--fs-13); line-height: 18px; color: var(--subtle);
-}
-.case-head__sep { color: var(--deco); }
-.case-head__action { grid-area: action; align-self: center; }
 
 /* ================================================================== */
 /* Composer card                                                      */
@@ -42,7 +19,7 @@
   min-height: 92px; /* 3 rows of 20px + padding */
   padding: 20px 20px 12px;
   resize: none; overflow-y: hidden;
-  border: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; background: transparent; color: var(--fg);
+  border: 0; border-radius: 0; background: transparent; color: var(--fg);
   font-size: var(--fs-14); line-height: 20px;
 }
 .composer__input:focus, .composer__input:focus-visible { outline: none; box-shadow: none; }
@@ -136,7 +113,7 @@
 /* First-run card                                                     */
 /* ================================================================== */
 .intro { container-type: inline-size; overflow: hidden; }
-.intro__head { display: flex; flex-direction: column; gap: 4px; padding: 20px 20px 0; }
+.intro__head { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px 0; }
 .intro__title { font-size: var(--fs-16); line-height: 24px; font-weight: 600; color: var(--fg); }
 .intro__body { max-width: 80ch; text-wrap: pretty; font-size: var(--fs-14); line-height: 20px; color: var(--fg-2); }
 
@@ -215,12 +192,4 @@
   .results-skeleton__actions { display: none; }
   .results-skeleton__stats { grid-template-columns: minmax(0, 1fr); }
   .results-skeleton__stat:nth-child(n + 2) { display: none; }
-}
-
-/* ================================================================== */
-/* Mobile                                                             */
-/* ================================================================== */
-@media (max-width: 799px) {
-  .case-head { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "meta" "action"; }
-  .case-head__action { justify-self: start; margin-top: 12px; }
 }

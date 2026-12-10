@@ -1,75 +1,138 @@
-import { useEffect, useState } from "react";
-import { useWorkbench } from "./state/useWorkbench";
-import { TopBar } from "./components/TopBar";
-import { DocumentsPanel } from "./components/DocumentsPanel/DocumentsPanel";
+import { useEffect, useRef } from "react";
+import { Upload } from "lucide-react";
+import { useWorkbench, type WorkbenchState } from "./state/useWorkbench";
+import { useRoute } from "./hooks/useRoute";
+import { AppNav } from "./components/Shell/AppNav";
+import { PageHeader } from "./components/Shell/PageHeader";
+import { DocumentsCard, FILE_INPUT_ID } from "./components/DocumentsPanel/DocumentsCard";
 import { InstructionPanel } from "./components/InstructionPanel/InstructionPanel";
-import { CaseHeader } from "./components/CaseHeader";
+import { HistoryPage } from "./components/History/HistoryPage";
 import { ResultsView } from "./components/Results/ResultsView";
 import { ResultsSkeleton } from "./components/Results/ResultsSkeleton";
 import { Onboarding } from "./components/Results/Onboarding";
 import { SourceViewer } from "./components/SourceViewer";
-import { ToastProvider } from "./components/ui/Toast";
+import { ToastProvider, useToast } from "./components/ui/Toast";
+import { formatRelative, plural } from "./lib/format";
 
-function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const on = () => setMatches(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, [query]);
-  return matches;
+/** Most recent run: the open result, or the newest entry in the history list. */
+function lastAnalysedAt(state: WorkbenchState): string | null {
+  const times = [state.result?.createdAt, ...(state.history ?? []).map((h) => h.createdAt)].filter(
+    (t): t is string => !!t && !Number.isNaN(Date.parse(t)),
+  );
+  if (times.length === 0) return null;
+  return times.reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b));
 }
 
-export function App() {
+function Workbench() {
   const { state, actions } = useWorkbench();
-  // ≥1200px: the viewer is a docked pane that collapses to a slim rail. Below: a slide-over drawer.
-  const wide = useMediaQuery("(min-width: 1200px)");
-  const docked = wide && state.viewerOpen;
+  const [route, navigate] = useRoute();
+  const notify = useToast();
   const running = state.run.status === "running";
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  /** Set when a history row is opened, so the Case review page scrolls to the results once it renders them. */
+  const revealResults = useRef(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (state.viewerOpen) actions.setViewerOpen(false);
+      if (e.key === "Escape" && state.viewerOpen) actions.setViewerOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [state.viewerOpen, actions]);
 
+  // Each page starts at the top.
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
+  }, [route]);
+
+  useEffect(() => {
+    if (route === "case" && revealResults.current && state.result) {
+      revealResults.current = false;
+      resultsRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [route, state.result]);
+
+  const openAnalysis = (id: string) => {
+    void actions.openAnalysis(id).then((error) => {
+      if (error) {
+        notify(`Couldn't open that analysis. ${error}`, "error");
+        return;
+      }
+      revealResults.current = true;
+      navigate("case");
+    });
+  };
+
+  const last = lastAnalysedAt(state);
+
+  return (
+    <div className="app">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <AppNav
+        route={route}
+        onNavigate={navigate}
+        historyCount={state.history?.length ?? null}
+        health={state.health}
+        onRetryHealth={() => void actions.refreshHealth()}
+      />
+      <main id="main" ref={mainRef} className="main" aria-busy={running} tabIndex={-1}>
+        {route === "case" ? (
+          <div className="page">
+            <PageHeader
+              title="Case review"
+              meta={[plural(state.documents.length, "document"), last ? `Last analysed ${formatRelative(last)}` : "Not analysed yet"]}
+              action={
+                <button type="button" className="btn btn--primary" onClick={() => document.getElementById(FILE_INPUT_ID)?.click()}>
+                  <Upload size={16} strokeWidth={1.75} aria-hidden /> Upload documents
+                </button>
+              }
+            />
+            <DocumentsCard state={state} actions={actions} />
+            <InstructionPanel state={state} actions={actions} />
+            <div ref={resultsRef} className="page__results">
+              {running && !state.result && <ResultsSkeleton />}
+              {state.result && (
+                <ResultsView
+                  result={state.result}
+                  stale={running}
+                  onOpenSource={actions.openSource}
+                  onOpenDoc={actions.openDocument}
+                  onRerun={actions.rerun}
+                />
+              )}
+              {!state.result && !running && <Onboarding hasDocuments={state.documents.length > 0} />}
+            </div>
+          </div>
+        ) : (
+          <HistoryPage
+            items={state.history}
+            error={state.historyError}
+            currentId={state.result?.id ?? null}
+            loadingId={state.loadingAnalysisId}
+            running={running}
+            onOpen={openAnalysis}
+            onRetry={() => void actions.loadHistory()}
+          />
+        )}
+      </main>
+      {state.viewerOpen && (
+        <>
+          <div className="scrim" onClick={() => actions.setViewerOpen(false)} aria-hidden />
+          <SourceViewer target={state.viewer} onClose={() => actions.setViewerOpen(false)} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function App() {
   return (
     <ToastProvider>
-      <div className={`app${docked ? " app--viewer" : ""}`}>
-        <a className="skip-link" href="#main">
-          Skip to instruction
-        </a>
-        <TopBar health={state.health} onRetryHealth={() => void actions.refreshHealth()} />
-        <DocumentsPanel state={state} actions={actions} />
-        <main id="main" className="pane pane--center" aria-busy={running}>
-          <div className="center">
-            <CaseHeader state={state} />
-            <InstructionPanel state={state} actions={actions} />
-            {running && !state.result && <ResultsSkeleton />}
-            {state.result && (
-              <ResultsView
-                result={state.result}
-                stale={running}
-                onOpenSource={actions.openSource}
-                onOpenDoc={actions.openDocument}
-                onRerun={actions.rerun}
-              />
-            )}
-            {!state.result && !running && <Onboarding hasDocuments={state.documents.length > 0} />}
-          </div>
-        </main>
-        {docked && <SourceViewer target={state.viewer} onClose={() => actions.setViewerOpen(false)} asDrawer={false} />}
-        {!wide && state.viewerOpen && (
-          <>
-            <div className="scrim" onClick={() => actions.setViewerOpen(false)} aria-hidden />
-            <SourceViewer target={state.viewer} onClose={() => actions.setViewerOpen(false)} asDrawer />
-          </>
-        )}
-      </div>
+      <Workbench />
     </ToastProvider>
   );
 }

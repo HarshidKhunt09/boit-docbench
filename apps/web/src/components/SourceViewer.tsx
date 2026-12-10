@@ -47,19 +47,17 @@ function useDocument(id: string | null): Load {
 export function SourceViewer({
   target,
   onClose,
-  asDrawer,
 }: {
   target: ViewerTarget | null;
   onClose: () => void;
-  asDrawer: boolean;
 }) {
   const load = useDocument(target?.documentId ?? null);
   const markRef = useRef<HTMLElement | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLElement>(null);
-  // As a modal drawer, keep keyboard focus inside and hand it back on close (Esc is handled by the app).
-  useFocusTrap(rootRef, asDrawer);
+  // A modal panel: keep keyboard focus inside and hand it back on close (Esc is handled by the app).
+  useFocusTrap(rootRef, true);
   const doc = load.status === "ok" ? load.doc : null;
 
   const match = useMemo(() => {
@@ -68,8 +66,8 @@ export function SourceViewer({
   }, [doc, target?.quote, target?.locator]);
 
   useEffect(() => {
-    if (asDrawer && target) closeRef.current?.focus();
-  }, [asDrawer, target]);
+    if (target) closeRef.current?.focus();
+  }, [target]);
 
   useEffect(() => {
     if (!doc) return;
@@ -100,7 +98,7 @@ export function SourceViewer({
   if (!target) {
     body = (
       <EmptyState icon={<FileSearch size={20} />} title="No source open">
-        Click a source chip on any finding, or a document name on the left, to read it here with the cited quote highlighted.
+        Click a source chip on any finding, or a document name, to read it here with the cited quote highlighted.
       </EmptyState>
     );
   } else if (load.status === "loading" || load.status === "idle") {
@@ -176,10 +174,10 @@ export function SourceViewer({
     <aside
       ref={rootRef}
       tabIndex={-1}
-      className={`pane pane--viewer${asDrawer ? " is-drawer" : ""}`}
+      className="pane--viewer"
       aria-label="Source viewer"
-      role={asDrawer ? "dialog" : undefined}
-      aria-modal={asDrawer || undefined}
+      role="dialog"
+      aria-modal
     >
       {header}
       <div className="pane__body viewer__body" ref={bodyRef}>

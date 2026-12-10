@@ -37,9 +37,9 @@
 
   /* Layout */
   --topbar: 56px;
-  --sidebar: 280px;
+  --sidebar: 240px;
   --viewer: 420px;
-  --content-max: 1040px;
+  --content-max: 1120px;
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
   --t: 150ms;
 
@@ -51,48 +51,6 @@
   --fs-14: 14px;
   --fs-16: 16px;
   --fs-24: 24px;
-
-  /*
-   * Legacy aliases. Area stylesheets not yet moved to the names above still
-   * resolve to the new palette through these. Remove once unused.
-   */
-  --side: var(--surface);
-  --sub: var(--surface);
-  --hover: var(--muted);
-  --pressed: #ececf0;
-  --ink: var(--fg);
-  --ink-2: var(--fg-2);
-  --ink-3: var(--label);
-  --ink-4: var(--subtle);
-  --line: var(--border);
-  --line-strong: var(--border-strong);
-  --primary: var(--fg);
-  --primary-hover: #26262e;
-  --ring: rgba(11, 11, 16, 0.12);
-  --select: var(--muted);
-  --red: var(--bad);
-  --red-bg: var(--bad-bg);
-  --red-line: var(--bad-bd);
-  --red-tint: #fffafa;
-  --amber: var(--warn);
-  --amber-bg: var(--warn-bg);
-  --amber-line: var(--warn-bd);
-  --green: var(--ok);
-  --green-bg: var(--ok-bg);
-  --green-line: var(--ok-bd);
-  --slate: var(--label);
-  --slate-bg: var(--muted);
-  --slate-line: var(--border);
-  --font-ui: var(--font);
-  --fs-11: 12px;
-  --r-control: var(--r);
-  --r-card: var(--r-lg);
-  --shadow-pop: var(--sh-pop);
-  --shadow-drawer: -12px 0 32px rgba(10, 10, 15, 0.1);
-  --top-h: var(--topbar);
-  --side-w: var(--sidebar);
-  --viewer-w: var(--viewer);
-  --control-h: 36px;
 }
 
 /* Base type and rendering */

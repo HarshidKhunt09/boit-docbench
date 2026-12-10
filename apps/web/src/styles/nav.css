@@ -1,0 +1,61 @@
+/* Left navigation: brand, pages, analyst status. A top bar on mobile. */
+.nav {
+  position: sticky; top: 0;
+  display: flex; flex-direction: column;
+  height: 100vh; height: 100dvh; min-height: 0;
+  padding: 0 12px 16px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+.brand {
+  display: flex; align-items: center; gap: 12px; flex: none;
+  height: 56px; padding: 0 8px;
+  color: var(--fg); text-decoration: none; border-radius: var(--r);
+}
+.brand__mark { color: var(--fg); border-radius: 6px; }
+.brand__name { font-size: var(--fs-16); line-height: 24px; font-weight: 600; letter-spacing: -0.01em; }
+
+.nav__list { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.nav__item {
+  display: flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 8px;
+  border-radius: var(--r);
+  color: var(--label); font-size: var(--fs-14); line-height: 20px; font-weight: 500; text-decoration: none;
+  transition: background var(--t) var(--ease), color var(--t) var(--ease);
+}
+.nav__item svg { color: var(--subtle); transition: color var(--t) var(--ease); }
+.nav__item:hover { background: var(--muted); color: var(--fg); }
+.nav__item:hover svg { color: var(--fg); }
+.nav__item[aria-current="page"] { background: var(--muted); color: var(--fg); }
+.nav__item[aria-current="page"] svg { color: var(--fg); }
+.nav__label { flex: 1; min-width: 0; white-space: nowrap; }
+.nav__count {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 999px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--label); font-size: var(--fs-12); line-height: 16px; font-weight: 500;
+}
+
+.nav__foot { margin-top: auto; padding: 0 8px; }
+.nav__status {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+  padding: 0; border: 0; background: none;
+  color: var(--label); font-size: var(--fs-13); line-height: 18px; text-align: left;
+}
+button.nav__status { border-radius: var(--r-sm); }
+.nav__status--error { color: var(--bad); font-weight: 500; }
+.nav__status--error:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 799px) {
+  .nav {
+    z-index: 30;
+    flex-direction: row; align-items: center; gap: 8px;
+    height: var(--topbar); padding: 0 12px 0 8px;
+    border-right: 0; border-bottom: 1px solid var(--border);
+  }
+  .nav__list { flex-direction: row; margin: 0 0 0 auto; gap: 4px; }
+  .nav__item { height: 36px; }
+  .nav__foot { display: none; }
+}
+@media (max-width: 419px) {
+  .brand__name { display: none; }
+}

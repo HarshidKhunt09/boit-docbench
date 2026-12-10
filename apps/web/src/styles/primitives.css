@@ -22,7 +22,7 @@
 .btn--danger { background: var(--bad); color: #fff; }
 .btn--danger:hover:not(:disabled) { background: #991b1b; }
 .btn:disabled, .btn[aria-disabled="true"] {
-  background: var(--muted); border-color: transparent; color: var(--deco); box-shadow: none; cursor: not-allowed;
+  background: var(--muted); border-color: transparent; color: var(--subtle); box-shadow: none; cursor: not-allowed;
 }
 .btn--ghost:disabled { background: transparent; }
 .btn:focus-visible { box-shadow: var(--focus); }
@@ -111,9 +111,6 @@
   display: inline-grid; place-items: center; height: 20px; padding: 0 6px; border-radius: 4px;
   background: var(--muted); color: var(--label); font-size: var(--fs-12); font-weight: 500;
 }
-
-/* Cards ------------------------------------------------------------ */
-.card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--sh-card); }
 
 /* Tabs ------------------------------------------------------------- */
 .tabs {

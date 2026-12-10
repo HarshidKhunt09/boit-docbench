@@ -1,13 +1,28 @@
-/* Source viewer: docked pane on wide screens, slide-over drawer below. Spec: docs/DESIGN-SYSTEM.md. */
+/* Source viewer: a 420px slide-over panel at every width. Spec: docs/DESIGN-SYSTEM.md. */
 
-/* Header: 48px, lines up with the sidebar header. */
-.viewer__head { height: 48px; padding: 0 8px 0 16px; gap: 12px; }
+/* Slide-over panel over the page, with a light scrim. */
+.pane--viewer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 50;
+  display: flex; flex-direction: column; width: min(var(--viewer), 100vw);
+  background: var(--bg); border-left: 1px solid var(--border); box-shadow: var(--sh-pop);
+  animation: drawer-in 180ms var(--ease);
+}
+.pane--viewer:focus { box-shadow: var(--sh-pop); }
+@keyframes drawer-in { from { opacity: 0; transform: translateX(16px); } }
+.pane__head {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.pane__body { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* Header: 56px, the same height as the brand row in the navigation. */
+.viewer__head { height: 56px; padding: 0 12px 0 20px; gap: 12px; }
 .viewer__doc { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-14); line-height: 20px; font-weight: 600; color: var(--fg); }
 .viewer__doc--empty { color: var(--label); font-weight: 500; }
 .viewer__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .viewer__head .icon-btn svg { width: 16px; height: 16px; }
 
-.viewer__body { padding: 16px 16px 32px; scroll-padding: 96px 0; }
+.viewer__body { padding: 20px 20px 32px; scroll-padding: 96px 0; }
 .viewer__loading { display: flex; align-items: center; gap: 8px; padding: 16px 0; color: var(--subtle); font-size: var(--fs-13); }
 .viewer__loading .spinner { width: 14px; height: 14px; }
 
@@ -66,15 +81,12 @@
 .pane--viewer .empty__title { font-size: var(--fs-14); line-height: 20px; font-weight: 500; }
 .pane--viewer .empty__body { font-size: var(--fs-13); line-height: 18px; }
 
-/* Drawer (narrow-screen viewer) */
-.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(10, 10, 15, 0.24); animation: fade 150ms var(--ease); }
+/* Scrim behind the panel */
+.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(10, 10, 15, 0.16); animation: fade 150ms var(--ease); }
 @keyframes fade { from { opacity: 0; } }
-.pane--viewer.is-drawer {
-  position: fixed; top: 0; right: 0; bottom: 0; z-index: 50; width: min(var(--viewer), 100vw);
-  border-left: 1px solid var(--border); box-shadow: var(--sh-pop); animation: drawer-in 180ms var(--ease);
-}
-@keyframes drawer-in { from { opacity: 0; transform: translateX(16px); } }
 @media (max-width: 599px) {
-  .pane--viewer.is-drawer { width: 100vw; border-left: 0; }
+  .pane--viewer { width: 100vw; border-left: 0; }
+  .viewer__head { padding: 0 8px 0 16px; }
+  .viewer__body { padding: 16px 16px 32px; }
   .segment { grid-template-columns: 48px minmax(0, 1fr); gap: 8px; }
 }

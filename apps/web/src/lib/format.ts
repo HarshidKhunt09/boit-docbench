@@ -89,6 +89,11 @@ export function documentShape(doc: Pick<DocumentSummary, "format" | "pageCount">
   }
 }
 
+/** Length column of the documents table: pages for PDFs, extracted characters for everything else. */
+export function documentLength(doc: Pick<DocumentSummary, "format" | "pageCount" | "charCount">): string {
+  return doc.format === "pdf" ? plural(doc.pageCount, "page") : `${formatNumber(doc.charCount)} chars`;
+}
+
 export const SEVERITY_LABEL: Record<Severity, string> = {
   high: "High",
   medium: "Medium",

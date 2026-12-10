@@ -1,0 +1,169 @@
+/*
+ * Documents card (table, uploads, refused files, drop target) and the History table.
+ * Both tables sit flush inside their card; the first column starts at the card's 20px gutter.
+ */
+
+/* Documents card --------------------------------------------------- */
+.docs { container-type: inline-size; container-name: docs; overflow: clip; }
+.docs__body { padding: 20px; }
+.docs__loading {
+  display: flex; align-items: center; gap: 8px; padding: 20px;
+  color: var(--subtle); font-size: var(--fs-13); line-height: 18px;
+}
+.docs__table { overflow-x: auto; }
+
+/* Shared table shape inside cards */
+.docs-table, .history-table { table-layout: fixed; }
+.docs-table th:first-child, .docs-table td:first-child,
+.history-table th:first-child, .history-table td:first-child { padding-left: 20px; }
+.docs-table th:last-child, .docs-table td:last-child,
+.history-table th:last-child, .history-table td:last-child { padding-right: 12px; }
+.docs-table td, .history-table td { vertical-align: middle; color: var(--fg-2); }
+.docs-table td { height: 52px; padding-top: 12px; padding-bottom: 12px; }
+
+.docs-col-check { width: 52px; padding-right: 0 !important; }
+.docs-col-check .checkbox { display: block; }
+.docs-col-type { width: 80px; }
+.docs-col-len { width: 128px; text-align: right !important; }
+.docs-col-size { width: 96px; text-align: right !important; }
+.docs-col-added { width: 136px; padding-left: 24px !important; white-space: nowrap; }
+.docs-col-actions { width: 88px; }
+.docs-col-len, .docs-col-size, .docs-col-added { color: var(--label); }
+
+.docs-row { transition: background var(--t) var(--ease); }
+.table tbody tr.docs-row:hover > * { background: var(--surface); }
+.docs-row.is-active > * { background: var(--muted); }
+.table tbody tr.docs-row.is-confirming > * { background: var(--bad-bg); }
+
+.docs-name { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.docs-name__text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1; }
+.docs-name__btn, .docs-name__static {
+  max-width: 100%; padding: 0; border: 0; background: none; text-align: left;
+  color: var(--fg); font-size: var(--fs-14); line-height: 20px; font-weight: 500;
+  overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.docs-name__btn { border-radius: 4px; }
+.docs-name__btn:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.docs-name__sub { display: none; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; }
+.docs-row.is-uploading .docs-name__sub { display: none; }
+.docs-name__warn { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); font-size: var(--fs-13); line-height: 18px; }
+.docs-name__error { color: var(--bad); font-size: var(--fs-13); line-height: 18px; }
+.docs-name .progress { width: 100%; max-width: 320px; margin-top: 6px; }
+
+.docs-actions { display: flex; justify-content: flex-end; gap: 4px; }
+.docs-confirm {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px;
+  color: var(--fg-2); font-size: var(--fs-13); line-height: 18px;
+}
+.docs-confirm__q { font-weight: 500; color: var(--bad); }
+.docs-status { display: inline-flex; align-items: center; gap: 8px; color: var(--label); font-size: var(--fs-13); }
+
+/* Empty state: the drop zone fills the card body */
+.dropzone {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 40px 24px; border: 1px dashed var(--border-strong); border-radius: var(--r);
+  background: var(--bg); text-align: center;
+  transition: background var(--t) var(--ease), border-color var(--t) var(--ease);
+}
+.dropzone__icon {
+  display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px;
+  border-radius: 50%; background: var(--muted); color: var(--fg-2);
+}
+.dropzone__title { font-size: var(--fs-14); line-height: 20px; font-weight: 500; color: var(--fg); }
+.dropzone__hint { max-width: 420px; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; }
+.dropzone__btn { margin-top: 12px; }
+
+/* Drag overlay over the whole card */
+.docs__drop {
+  position: absolute; inset: 0; z-index: 6;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 1px solid var(--fg); border-radius: inherit;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--fg); font-size: var(--fs-14); line-height: 20px; font-weight: 500;
+  pointer-events: none; animation: fade 120ms var(--ease);
+}
+.docs__drop .dropzone__icon { background: var(--muted); }
+
+/* Refused files: a compact amber bar at the foot of the card -------- */
+.rejected { border-top: 1px solid var(--warn-bd); }
+.rejected__bar {
+  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px 8px 20px;
+  background: var(--warn-bg); color: var(--warn); font-size: var(--fs-13); line-height: 18px;
+}
+.rejected__icon { color: var(--warn-dot); }
+.rejected__summary { flex: 1; min-width: 0; font-weight: 500; }
+.rejected__toggle, .rejected__clear {
+  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px;
+  border: 0; border-radius: var(--r-sm); background: none;
+  color: var(--warn); font-size: var(--fs-13); line-height: 18px; font-weight: 500; white-space: nowrap;
+  transition: background var(--t) var(--ease);
+}
+.rejected__toggle:hover, .rejected__clear:hover { background: rgba(217, 119, 6, 0.1); }
+.rejected__chevron { width: 16px; height: 16px; transition: transform var(--t) var(--ease); }
+[aria-expanded="true"] > .rejected__chevron { transform: rotate(180deg); }
+.rejected__list { border-top: 1px solid var(--warn-bd); }
+.rejected__item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 12px 12px 20px; }
+.rejected__item + .rejected__item { border-top: 1px solid var(--border); }
+.rejected__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.rejected__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.rejected__name { min-width: 0; color: var(--fg); font-size: var(--fs-14); line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
+.rejected__detail { color: var(--subtle); font-size: var(--fs-13); line-height: 18px; overflow-wrap: anywhere; }
+.rejected__item .icon-btn { margin-top: -4px; }
+
+/* Narrow card: drop the detail columns, show them as a line under the name */
+@container docs (max-width: 720px) {
+  .docs-col-type, .docs-col-len, .docs-col-size, .docs-col-added, .docs-col-status { display: none; }
+  .docs-name__sub { display: block; }
+  .docs-row.is-uploading .docs-name__sub { display: block; }
+  .docs-col-check { width: 44px; }
+}
+@media (max-width: 799px) {
+  .docs-table th:first-child, .docs-table td:first-child,
+  .history-table th:first-child, .history-table td:first-child { padding-left: 16px; }
+  .rejected__bar { flex-wrap: wrap; padding-left: 16px; }
+  .rejected__item { padding-left: 16px; }
+  .dropzone { padding: 32px 16px; }
+}
+
+/* History ---------------------------------------------------------- */
+.history { container-type: inline-size; container-name: history; overflow: clip; }
+.history-col-instr { width: auto; }
+.history-col-num { width: 104px; text-align: right !important; }
+.history-col-analyst { width: 152px; padding-left: 32px !important; }
+.history-col-when { width: 136px; white-space: nowrap; }
+.history-col-go { width: 88px; text-align: right !important; color: var(--subtle); }
+.history-table td { height: 64px; }
+.history-table .history-col-analyst, .history-table .history-col-when { color: var(--label); }
+.history-row { position: relative; }
+.history-open {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  max-width: 72ch; padding: 0; border: 0; background: none; text-align: left;
+  color: var(--fg); font-size: var(--fs-14); line-height: 20px; font-weight: 500;
+}
+/* Stretch the button's hit area over the whole row. */
+.history-open::after { content: ""; position: absolute; inset: 0; }
+.history-open:focus-visible { box-shadow: none; }
+.history-open:focus-visible::after { box-shadow: inset 0 0 0 2px rgba(11, 11, 16, 0.28); border-radius: 0; }
+.table tbody tr.history-row:hover > * { background: var(--surface); cursor: pointer; }
+.history-row:hover .history-col-go svg { color: var(--fg); }
+.history-row.is-current > * { background: var(--surface); }
+.history-row.is-disabled .history-open { color: var(--label); cursor: not-allowed; }
+.table tbody tr.history-row.is-disabled:hover > * { background: none; cursor: not-allowed; }
+.history-col-go .tag, .history-col-go .spinner, .history-col-go svg { vertical-align: middle; }
+.history-sub { display: none; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; }
+
+@container history (max-width: 720px) {
+  .history-col-num, .history-col-analyst, .history-col-when { display: none; }
+  .history-sub { display: block; margin-top: 4px; }
+  .history-col-go { width: 64px; }
+}
+
+/* Blank state (history and any card without content) */
+.blank { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; }
+.blank__icon {
+  display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px;
+  border-radius: 50%; background: var(--muted); color: var(--fg-2);
+}
+.blank__title { font-size: var(--fs-14); line-height: 20px; font-weight: 500; color: var(--fg); }
+.blank__body { max-width: 400px; color: var(--subtle); font-size: var(--fs-13); line-height: 18px; }

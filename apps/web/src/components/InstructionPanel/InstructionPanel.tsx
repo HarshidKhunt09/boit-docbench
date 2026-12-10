@@ -39,9 +39,13 @@ export function InstructionPanel({ state, actions }: { state: WorkbenchState; ac
 
   return (
     <section className={`card composer${running ? " is-running" : ""}`} aria-labelledby={`${id}-label`}>
-      <label id={`${id}-label`} htmlFor={`${id}-ta`} className="visually-hidden">
-        Instruction
-      </label>
+      <header className="card-head">
+        <h2 className="card-title">
+          <label id={`${id}-label`} htmlFor={`${id}-ta`}>
+            Instruction
+          </label>
+        </h2>
+      </header>
       <textarea
         ref={ta}
         id={`${id}-ta`}
