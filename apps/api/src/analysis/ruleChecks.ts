@@ -166,9 +166,7 @@ export function withRuleChecks(input: CrossDocumentInput, llm: CrossDocumentOutp
   for (const [key, m] of ruleKeys) if (!usedRuleKeys.has(key)) missing.push(m);
 
   return {
-    summary: extra.length
-      ? `${llm.summary} Rule checks added ${extra.length} further finding${extra.length === 1 ? "" : "s"}.`
-      : llm.summary,
+    summary: llm.summary,
     findings,
     comparison,
     missing,

@@ -55,7 +55,7 @@ describe("withRuleChecks", () => {
     const titles = merged.findings.map((f) => f.title);
     expect(titles.filter((t) => /licence/i.test(t))).toEqual(["Trade licence number does not match"]);
     expect(titles).toContain("Employee count differs between documents");
-    expect(merged.summary).toMatch(/Rule checks added/);
+    expect(merged.summary).toBe("LLM summary.");
     expect(merged.comparison.map((r) => r.field)).toEqual(expect.arrayContaining(["licence_number", "employees"]));
   });
 

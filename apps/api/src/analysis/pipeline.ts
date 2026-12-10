@@ -77,7 +77,7 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
     const ctx = selectContext(instruction, deps.documents.chunks(d.id), deps.maxDocChars);
     if (ctx.truncated) {
       warnings.push(
-        `${d.originalName}: only ${ctx.chunksUsed} of ${ctx.chunksTotal} sections (${ctx.charsUsed.toLocaleString("en")} of ${ctx.charsTotal.toLocaleString("en")} characters) were analysed, chosen by relevance to the instruction.`,
+        `${d.originalName}: only ${ctx.chunksUsed} of ${ctx.chunksTotal} passages (${ctx.charsUsed.toLocaleString("en")} of ${ctx.charsTotal.toLocaleString("en")} characters) were analysed, chosen by relevance to the instruction.`,
       );
     }
     return ctx;
