@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { withRuleChecks } from "../src/analysis/ruleChecks.js";
-import type { CrossDocumentInput } from "../src/analysis/providers/types.js";
+import type { CrossDocumentInput, CrossDocumentOutput, RawFinding } from "../src/analysis/providers/types.js";
 
 const input: CrossDocumentInput = {
   instruction: "Identify inconsistencies",
@@ -11,6 +11,8 @@ const input: CrossDocumentInput = {
         { field: "document_type", label: "Document type", value: "Loan application form", quote: "Business Loan Application", locator: "p.1" },
         { field: "licence_number", label: "Trade licence no", value: "TL-1", quote: "Trade licence no: TL-1", locator: "p.1" },
         { field: "employees", label: "Number of employees", value: "42", quote: "Number of employees: 42", locator: "p.1" },
+        { field: "net_profit", label: "Net profit (FY2025-26)", value: "INR 31,50,000", quote: "Net profit (FY2025-26): INR 31,50,000", locator: "p.1", period: "FY2025-26" },
+        { field: "attachments", label: "Attachments listed", value: "trade licence, GST certificate", quote: "Attachments listed: trade licence, GST certificate", locator: "p.2" },
       ],
     },
     {
@@ -21,29 +23,86 @@ const input: CrossDocumentInput = {
         { field: "employees", label: "Employees", value: "38", quote: "Employees: 38", locator: "line 4" },
       ],
     },
+    {
+      id: "csv", name: "fin.csv", format: "csv", summary: "",
+      facts: [
+        { field: "document_type", label: "Document type", value: "Financial statements", quote: "company,fiscal_year,metric,value_inr", locator: "row 1" },
+        { field: "profit_after_tax", label: "Net profit FY2024-25", value: "2100000", quote: "FY2024-25,net_profit,2100000", locator: "row 3", period: "FY2024-25" },
+        { field: "profit_after_tax", label: "Net profit FY2025-26", value: "2450000", quote: "FY2025-26,net_profit,2450000", locator: "row 6", period: "FY2025-26" },
+      ],
+    },
   ],
 };
 
+const finding = (over: Partial<RawFinding> & Pick<RawFinding, "title" | "sources">): RawFinding => ({
+  category: "discrepancy", severity: "high", kind: "extracted_fact", detail: "", confidence: 0.9, ...over,
+});
+const llm = (over: Partial<CrossDocumentOutput>): CrossDocumentOutput => ({ summary: "LLM summary.", findings: [], comparison: [], missing: [], ...over });
+
 describe("withRuleChecks", () => {
-  it("adds rule findings the model missed and skips the ones it already cited", () => {
-    const merged = withRuleChecks(input, {
-      summary: "LLM summary.",
+  it("keeps one finding per field: the rule's replaces the model's, missed ones are added", () => {
+    const merged = withRuleChecks(input, llm({
       findings: [
-        {
-          category: "discrepancy", severity: "high", kind: "extracted_fact", title: "Licence mismatch", detail: "", confidence: 0.9,
+        finding({
+          title: "Licence mismatch",
           sources: [
             { documentId: "form", locator: "p.1", quote: "Trade licence no: TL-1" },
             { documentId: "lic", locator: "line 3", quote: "licence number : TL-2" },
           ],
-        },
+        }),
       ],
-      comparison: [],
-      missing: [],
-    });
+    }));
     const titles = merged.findings.map((f) => f.title);
-    expect(titles.filter((t) => /licence/i.test(t))).toEqual(["Licence mismatch"]);
+    expect(titles.filter((t) => /licence/i.test(t))).toEqual(["Trade licence number does not match"]);
     expect(titles).toContain("Employee count differs between documents");
     expect(merged.summary).toMatch(/Rule checks added/);
     expect(merged.comparison.map((r) => r.field)).toEqual(expect.arrayContaining(["licence_number", "employees"]));
+  });
+
+  it("never reports two contradictory findings for the same field and documents", () => {
+    // the model compared the declared FY2025-26 profit with the FY2024-25 row and quoted differently
+    const merged = withRuleChecks(input, llm({
+      findings: [
+        finding({
+          title: "Net profit overstated in the application",
+          detail: "Form says INR 31,50,000 but the statements show INR 21,00,000.",
+          sources: [
+            { documentId: "form", locator: "p.1", quote: "INR 31,50,000" },
+            { documentId: "csv", locator: "row 3", quote: "2100000" },
+          ],
+        }),
+        finding({
+          title: "Profit after tax differs",
+          sources: [
+            { documentId: "form", locator: "p.1", quote: "Net profit (FY2025-26): INR 31,50,000" },
+            { documentId: "csv", locator: "row 3", quote: "FY2024-25,net_profit,2100000" },
+          ],
+        }),
+        finding({ category: "insight", severity: "info", title: "Profit grew year on year", sources: [{ documentId: "csv", locator: "row 6", quote: "2450000" }] }),
+      ],
+    }));
+    const profit = merged.findings.filter((f) => f.category !== "insight" && /profit/i.test(f.title));
+    expect(profit).toHaveLength(1);
+    expect(profit[0]!.title).toBe("Declared net profit differs from the financial statements");
+    expect(profit[0]!.detail).toContain("24,50,000");
+    expect(profit[0]!.detail).not.toContain("21,00,000");
+    expect(merged.findings.map((f) => f.title)).toContain("Profit grew year on year");
+  });
+
+  it("dedupes comparison rows by canonical field and missing items by what is missing", () => {
+    const merged = withRuleChecks(input, llm({
+      findings: [
+        finding({ category: "missing", severity: "high", title: "Missing GST registration certificate", sources: [{ documentId: "form", locator: "p.2", quote: "GST certificate" }] }),
+      ],
+      comparison: [
+        { field: "number_of_employees", label: "Employees", status: "mismatch", note: null, cells: [] },
+        { field: "business_type", label: "Business type", status: "single_source", note: null, cells: [] },
+      ],
+      missing: [{ item: "GST registration certificate", reason: "Listed but absent.", expectedIn: null, sources: [] }],
+    }));
+    expect(merged.comparison.filter((r) => r.field.includes("employee"))).toHaveLength(1);
+    expect(merged.comparison.map((r) => r.field)).toContain("business_type");
+    expect(merged.missing.filter((m) => /gst/i.test(m.item))).toHaveLength(1);
+    expect(merged.findings.filter((f) => /gst/i.test(f.title))).toHaveLength(1);
   });
 });

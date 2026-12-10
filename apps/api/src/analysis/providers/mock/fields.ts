@@ -57,6 +57,28 @@ export function normaliseLabel(label: string): string {
     .trim();
 }
 
+/** Single words specific enough to identify a field when they appear in a finding's title. */
+const TITLE_WORDS = new Set(["revenue", "turnover", "employees", "employee", "headcount", "borrowings", "signature", "premises"]);
+const TITLE_HINTS: Array<[RegExp, string]> = [
+  [/\bexpir(?:y|ed|es)\b|\bvalid until\b/i, "licence_expiry"],
+  [/\bexisting loans?\b|\bundisclosed (?:debt|loans?|borrowings?)\b|\bemis?\b/i, "existing_loans"],
+  [/\bunsecured exposure\b/i, "unsecured_exposure_limit"],
+  [/\bpin(?: code)?\b/i, "registered_address"],
+];
+
+/** Canonical fields a free-text title talks about ("Declared net profit differs" -> net_profit). */
+export function fieldsMentioned(text: string): string[] {
+  const t = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  const found = new Set<string>();
+  for (const [label, field] of LOOKUP) {
+    if (!label.includes(" ") && !TITLE_WORDS.has(label)) continue;
+    if (t.includes(` ${label} `)) found.add(field);
+  }
+  if (/\bemployee\b/.test(t)) found.add("employees");
+  for (const [re, field] of TITLE_HINTS) if (re.test(text)) found.add(field);
+  return [...found];
+}
+
 export function canonicalField(label: string): string {
   const norm = normaliseLabel(label);
   const direct = LOOKUP.get(norm);

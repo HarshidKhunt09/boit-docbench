@@ -1,19 +1,16 @@
 import { normalizeText } from "../lib/normalize.js";
 import { crossCheck } from "./providers/mock/crossCheck.js";
-import { canonicalField } from "./providers/mock/fields.js";
-import type { CrossDocumentInput, CrossDocumentOutput, RawSource } from "./providers/types.js";
+import { canonicalField, fieldsMentioned, missingKey } from "./providers/mock/fields.js";
+import type { CrossDocumentInput, CrossDocumentOutput, RawFinding, RawMissing, RawSource } from "./providers/types.js";
 
 const sourceKey = (s: RawSource): string => `${s.documentId}|${normalizeText(s.quote)}`;
-const itemKey = (s: string): string => normalizeText(s).replace(/[^a-z0-9 ]/g, "");
 
-/**
- * Safety net for LLM providers: run the deterministic checks over the same per-document facts
- * and add any finding, comparison row or missing item the model did not report.
- * A rule finding is considered covered when an LLM finding already cites the same quotes.
- */
-export function withRuleChecks(input: CrossDocumentInput, llm: CrossDocumentOutput): CrossDocumentOutput {
-  // map the model's field names onto the canonical ones the rules understand
-  const canonical: CrossDocumentInput = {
+/** Model findings of these categories are replaced when a rule finding covers the same thing. */
+const REPLACEABLE = new Set<RawFinding["category"]>(["discrepancy", "risk", "missing"]);
+
+/** Map the model's field names onto the canonical ones the rules understand. */
+function canonicalise(input: CrossDocumentInput): CrossDocumentInput {
+  return {
     ...input,
     documents: input.documents.map((d) => ({
       ...d,
@@ -24,29 +21,110 @@ export function withRuleChecks(input: CrossDocumentInput, llm: CrossDocumentOutp
       }),
     })),
   };
+}
+
+/**
+ * Safety net for LLM providers: run the deterministic checks over the same per-document facts and
+ * merge them with the model's output so that each issue is reported once.
+ *
+ * A rule finding covers a model finding when both are about the same canonical field (or the same
+ * missing item) and involve the same documents. The rule finding is kept in that case, because its
+ * numbers come from like-for-like periods and verified quotes; the model's version is dropped, so
+ * two findings never state different figures for the same field. Rule findings the model did not
+ * report are added. Comparison rows and missing items are merged the same way.
+ */
+export function withRuleChecks(input: CrossDocumentInput, llm: CrossDocumentOutput): CrossDocumentOutput {
+  const canonical = canonicalise(input);
   const rules = crossCheck(canonical);
+
+  // which canonical field each quoted fact belongs to, per document
+  const factIndex = new Map<string, Array<{ quote: string; field: string }>>();
+  for (const d of canonical.documents) {
+    factIndex.set(d.id, d.facts.map((f) => ({ quote: normalizeText(f.quote), field: f.field })));
+  }
+  const fieldsOfSource = (s: RawSource): string[] => {
+    const q = normalizeText(s.quote);
+    if (q.length < 2) return [];
+    return (factIndex.get(s.documentId) ?? [])
+      .filter((f) => f.quote === q || (q.length >= 6 && f.quote.includes(q)) || (f.quote.length >= 6 && q.includes(f.quote)))
+      .map((f) => f.field);
+  };
+  const topicsOf = (f: RawFinding): Set<string> => {
+    const topics = new Set<string>([...f.sources.flatMap(fieldsOfSource), ...fieldsMentioned(f.title)]);
+    if (f.category === "missing") topics.add(`missing:${missingKey(f.title.replace(/^missing\s*[:-]?\s*/i, ""))}`);
+    return topics;
+  };
+  const docsOf = (f: { sources: RawSource[] }): Set<string> => new Set(f.sources.map((s) => s.documentId));
+
+  const llmInfo = llm.findings.map((f) => ({ f, topics: topicsOf(f), docs: docsOf(f) }));
+  const covers = (rule: RawFinding, i: (typeof llmInfo)[number]): boolean => {
+    if (!rule.topic || !REPLACEABLE.has(i.f.category) || !i.topics.has(rule.topic)) return false;
+    if (rule.topic.startsWith("missing:")) return true;
+    const ruleDocs = docsOf(rule);
+    const shared = [...ruleDocs].filter((d) => i.docs.has(d)).length;
+    return shared >= Math.min(2, ruleDocs.size, i.docs.size);
+  };
+
+  // legacy coverage for untagged rule findings: the model already cites the same quotes
   const llmSources = llm.findings.map((f) => new Set(f.sources.map(sourceKey)));
-  const covered = (sources: RawSource[]): boolean => {
+  const citedByModel = (sources: RawSource[]): boolean => {
     const keys = sources.map(sourceKey);
     const needed = Math.min(2, keys.length);
     return llmSources.some((set) => keys.filter((k) => set.has(k)).length >= needed);
   };
-  const extraFindings = rules.findings
-    .filter((f) => f.category !== "insight" && f.category !== "match" && !covered(f.sources));
 
-  const llmFields = new Set(llm.comparison.map((r) => r.field));
-  const llmItems = llm.missing.map((m) => itemKey(m.item));
-  const extraMissing = rules.missing.filter((m) => {
-    const k = itemKey(m.item);
-    return !llmItems.some((x) => x.includes(k) || k.includes(x));
+  const replacement = new Map<number, RawFinding>(); // index of the first covered model finding -> rule finding
+  const dropped = new Set<number>();
+  const extra: RawFinding[] = [];
+  for (const rule of rules.findings) {
+    if (rule.topic) {
+      const covered = llmInfo.map((info, i) => (covers(rule, info) && !dropped.has(i) ? i : -1)).filter((i) => i >= 0);
+      if (covered.length > 0) {
+        covered.forEach((i) => dropped.add(i));
+        replacement.set(covered[0]!, rule);
+      } else {
+        extra.push(rule);
+      }
+    } else if (rule.category !== "insight" && rule.category !== "match" && !citedByModel(rule.sources)) {
+      extra.push(rule);
+    }
+  }
+  const findings: RawFinding[] = [];
+  llm.findings.forEach((f, i) => {
+    const rule = replacement.get(i);
+    if (rule) findings.push(rule);
+    else if (!dropped.has(i)) findings.push(f);
   });
+  findings.push(...extra);
+
+  // comparison rows: one row per canonical field; the rule row wins
+  const ruleFields = new Set(rules.comparison.map((r) => canonicalField(r.field.replace(/_/g, " "))));
+  const comparison = [
+    ...rules.comparison,
+    ...llm.comparison.filter((r) => !ruleFields.has(canonicalField(r.field.replace(/_/g, " ")))),
+  ];
+
+  // missing items: one per item (document type, signature, or words); the rule item wins
+  const ruleKeys = new Map<string, RawMissing>(rules.missing.map((m) => [missingKey(m.item), m]));
+  const usedRuleKeys = new Set<string>();
+  const missing: RawMissing[] = [];
+  for (const m of llm.missing) {
+    const key = missingKey(m.item);
+    const match = [...ruleKeys.keys()].find((k) => k === key || (k.length > 3 && key.includes(k)) || (key.length > 3 && k.includes(key)));
+    if (match === undefined) missing.push(m);
+    else if (!usedRuleKeys.has(match)) {
+      usedRuleKeys.add(match);
+      missing.push(ruleKeys.get(match)!);
+    }
+  }
+  for (const [key, m] of ruleKeys) if (!usedRuleKeys.has(key)) missing.push(m);
 
   return {
-    summary: extraFindings.length
-      ? `${llm.summary} Rule checks added ${extraFindings.length} further finding${extraFindings.length === 1 ? "" : "s"}.`
+    summary: extra.length
+      ? `${llm.summary} Rule checks added ${extra.length} further finding${extra.length === 1 ? "" : "s"}.`
       : llm.summary,
-    findings: [...llm.findings, ...extraFindings],
-    comparison: [...llm.comparison, ...rules.comparison.filter((r) => !llmFields.has(r.field))],
-    missing: [...llm.missing, ...extraMissing],
+    findings,
+    comparison,
+    missing,
   };
 }

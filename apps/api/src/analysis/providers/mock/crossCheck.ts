@@ -324,7 +324,7 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
         : `${d.name} sets the maximum unsecured exposure at ${f.value}.`,
       confidence: exceeds ? 0.75 : 0.9,
       sources: dedupeSources([src(d, f), ...(exceeds && loan ? [src(loan.d, loan.f)] : [])]),
-      ...(exceeds ? { topic: "loan_amount" } : {}),
+      ...(exceeds ? { topic: "unsecured_exposure_limit" } : {}),
     });
   }
 
