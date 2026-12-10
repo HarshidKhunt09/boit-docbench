@@ -209,4 +209,63 @@ describe("withRuleChecks", () => {
     }));
     expect(merged.findings.filter((f) => /employee/i.test(f.title))).toEqual([expect.objectContaining({ title: "Employee count differs between documents" })]);
   });
+
+  it("merges title and field variants seen in model output with the rule findings", () => {
+    const sample: CrossDocumentInput = {
+      instruction: "Identify inconsistencies",
+      documents: [
+        {
+          id: "form", name: "01-loan-application-form.pdf", format: "pdf", summary: "",
+          facts: [
+            { field: "document_type", label: "Document type", value: "Loan application form", quote: "Business Loan Application", locator: "p.1" },
+            { field: "registered_address", label: "Registered address", value: "14 Lakeview Road, Pune 411001", quote: "Registered address: 14 Lakeview Road, Pune 411001", locator: "p.1" },
+            { field: "loans_outstanding", label: "Loans outstanding", value: "None", quote: "Existing loans outstanding: None", locator: "p.2" },
+            { field: "attachments", label: "Attachments listed", value: "trade licence, GST certificate", quote: "Attachments listed: trade licence, GST certificate", locator: "p.2" },
+          ],
+        },
+        {
+          id: "lic", name: "02-trade-licence.txt", format: "txt", summary: "",
+          facts: [
+            { field: "document_type", label: "Document type", value: "Trade licence", quote: "TRADE LICENCE", locator: "line 1" },
+            { field: "premises", label: "Premises", value: "14 Lake View Rd, Pune 411002", quote: "Premises : 14 Lake View Rd, Pune 411002", locator: "line 7" },
+          ],
+        },
+        {
+          id: "csv", name: "03-financial-statements.csv", format: "csv", summary: "",
+          facts: [
+            { field: "document_type", label: "Document type", value: "Financial statements", quote: "company,fiscal_year,metric,value_inr", locator: "row 1" },
+            { field: "debt", label: "Debt", value: "1850000", quote: "FY2025-26,total_debt,1850000", locator: "row 7", period: "FY2025-26" },
+          ],
+        },
+        {
+          id: "kyc", name: "06-kyc-note.md", format: "md", summary: "",
+          facts: [
+            { field: "residential_address", label: "Residential address", value: "22 Hillside Colony", quote: "Residential address: 22 Hillside Colony", locator: "line 5" },
+            { field: "pending_documents", label: "Pending", value: "GST certificate not yet received", quote: "Outstanding item: GST certificate not yet received", locator: "line 7" },
+          ],
+        },
+      ],
+    };
+    const merged = withRuleChecks(sample, llm({
+      findings: [
+        finding({ category: "risk", title: "Existing Loans Not Disclosed", sources: [{ documentId: "form", locator: "p.2", quote: "Existing loans outstanding: None" }] }),
+        finding({ category: "discrepancy", title: "GST Certificate Not Received", sources: [{ documentId: "kyc", locator: "line 7", quote: "GST certificate not yet received" }] }),
+        finding({
+          category: "discrepancy", severity: "medium", title: "Residential Address Mismatch",
+          sources: [{ documentId: "kyc", locator: "line 5", quote: "Residential address: 22 Hillside Colony" }, { documentId: "lic", locator: "line 7", quote: "Premises : 14 Lake View Rd, Pune 411002" }],
+        }),
+        finding({ category: "discrepancy", severity: "medium", title: "Bank Statement Not Provided", sources: [{ documentId: "form", locator: "p.2", quote: "Attachments listed: trade licence, GST certificate" }] }),
+        finding({ category: "discrepancy", severity: "medium", title: "Board Resolution Not Provided", sources: [{ documentId: "form", locator: "p.2", quote: "Attachments listed: trade licence, GST certificate" }] }),
+      ],
+    }));
+    const titles = merged.findings.map((f) => f.title);
+    expect(titles.filter((t) => /existing loans/i.test(t))).toEqual(['"Existing loans: None" is contradicted by other documents']);
+    expect(titles.filter((t) => /gst/i.test(t))).toEqual(["Missing: GST certificate"]);
+    expect(titles).not.toContain("Residential Address Mismatch");
+    expect(titles).toContain("Registered address and PIN code do not match");
+    // a missing document is reported as missing, never as a discrepancy
+    expect(titles.filter((t) => /bank statement/i.test(t))).toEqual(["Missing: Bank statement"]);
+    expect(merged.findings.find((f) => f.title === "Board Resolution Not Provided")!.category).toBe("missing");
+    expect(merged.findings.filter((f) => f.category === "discrepancy" && /not provided|not received|missing/i.test(f.title))).toEqual([]);
+  });
 });

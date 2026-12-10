@@ -11,6 +11,15 @@ const REPLACEABLE = new Set<RawFinding["category"]>(["discrepancy", "risk", "mis
 /** Different things that a model sometimes compares as if they were one (e.g. home vs business address). */
 const NEVER_COMPARED: Array<[string, string]> = [["registered_address", "residential_address"]];
 
+/** "GST certificate not received", "Missing bank statement", "Unsigned application form". */
+const MISSING_WORDING = /\bmissing\b|\bnot (?:yet )?(?:received|provided|submitted|attached|uploaded|included|signed|available)\b|\babsent\b|\boutstanding (?:document|item)s?\b|\bpending\b|\bunsigned\b/i;
+const isAboutSomethingMissing = (title: string): boolean => MISSING_WORDING.test(title) && !/\bmismatch|differ|contradict|inconsisten/i.test(title);
+/** What a missing-item title is about: "GST certificate not received" -> "GST certificate". */
+const missingSubject = (title: string): string =>
+  title.replace(/^missing\s*[:-]?\s*/i, "").replace(MISSING_WORDING, " ").replace(/\s+/g, " ").trim() || title;
+/** "Unsigned application form" is about the signature; otherwise about the subject of the title. */
+const missingTopic = (title: string): string => (missingKey(title) === "signature" ? "signature" : missingKey(missingSubject(title)));
+
 /**
  * Map the model's field names onto the canonical ones the rules understand. The label as written
  * in the document (the fact's label, or the "Label:" its quote starts with) wins when it names a
@@ -61,7 +70,7 @@ export function withRuleChecks(input: CrossDocumentInput, llm: CrossDocumentOutp
   };
   const topicsOf = (f: RawFinding): Set<string> => {
     const topics = new Set<string>([...f.sources.flatMap(fieldsOfSource), ...fieldsMentioned(f.title)]);
-    if (f.category === "missing") topics.add(`missing:${missingKey(f.title.replace(/^missing\s*[:-]?\s*/i, ""))}`);
+    if (f.category === "missing" || isAboutSomethingMissing(f.title)) topics.add(`missing:${missingTopic(f.title)}`);
     return topics;
   };
   // only documents of this analysis count: a model may cite ids that do not exist (dropped later)
@@ -71,10 +80,13 @@ export function withRuleChecks(input: CrossDocumentInput, llm: CrossDocumentOutp
   // a "discrepancy" between two different fields (registered vs residential address) is not one
   const comparesDifferentThings = (f: RawFinding): boolean => {
     if (f.category !== "discrepancy") return false;
-    const fields = new Set(f.sources.flatMap(fieldsOfSource));
+    const fields = new Set([...f.sources.flatMap(fieldsOfSource), ...fieldsMentioned(f.title)]);
     return NEVER_COMPARED.some(([a, b]) => fields.has(a) && fields.has(b));
   };
-  const llmFindings = llm.findings.filter((f) => !comparesDifferentThings(f));
+  // something absent is a missing item, whatever category the model gave it
+  const llmFindings = llm.findings
+    .filter((f) => !comparesDifferentThings(f))
+    .map((f): RawFinding => (f.category !== "missing" && f.category !== "insight" && isAboutSomethingMissing(f.title) ? { ...f, category: "missing" } : f));
 
   const llmInfo = llmFindings.map((f) => ({ f, topics: topicsOf(f), docs: docsOf(f) }));
   const covers = (rule: RawFinding, i: (typeof llmInfo)[number]): boolean => {
