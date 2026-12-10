@@ -539,6 +539,7 @@ button.doc-row__name:hover { text-decoration: underline; text-underline-offset: 
 .cmp-wrap { max-height: 70vh; }
 .cmp thead th { position: sticky; top: 0; z-index: 2; }
 .cmp td + td, .cmp thead th + th { border-left: 1px solid var(--line); }
+.cmp thead th:nth-child(2) { border-left: 0; }
 .cmp thead th.cmp__field { z-index: 3; }
 .cmp .cmp__field { position: sticky; left: 0; z-index: 1; min-width: 200px; background: var(--bg); border-right: 1px solid var(--line); }
 .cmp thead .cmp__field { background: var(--sub); }

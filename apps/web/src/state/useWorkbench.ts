@@ -68,7 +68,6 @@ export interface WorkbenchState {
   result: AnalysisResult | null;
   viewer: ViewerTarget | null;
   viewerOpen: boolean;
-  historyOpen: boolean;
   history: AnalysisListItem[] | null;
   historyError: string | null;
   loadingAnalysisId: string | null;
@@ -87,7 +86,6 @@ const initialState: WorkbenchState = {
   result: null,
   viewer: null,
   viewerOpen: false,
-  historyOpen: false,
   history: null,
   historyError: null,
   loadingAnalysisId: null,
@@ -112,7 +110,6 @@ type Action =
   | { type: "dismissError" }
   | { type: "openViewer"; target: Omit<ViewerTarget, "nonce"> }
   | { type: "setViewerOpen"; open: boolean }
-  | { type: "setHistoryOpen"; open: boolean }
   | { type: "history"; items: AnalysisListItem[] }
   | { type: "historyFailed"; message: string }
   | { type: "loadingAnalysis"; id: string | null }
@@ -201,8 +198,6 @@ function reducer(state: WorkbenchState, action: Action): WorkbenchState {
       };
     case "setViewerOpen":
       return { ...state, viewerOpen: action.open };
-    case "setHistoryOpen":
-      return { ...state, historyOpen: action.open };
     case "history":
       return { ...state, history: action.items, historyError: null };
     case "historyFailed":
@@ -216,8 +211,7 @@ function reducer(state: WorkbenchState, action: Action): WorkbenchState {
         instruction: action.result.instruction,
         run: { status: "done" },
         loadingAnalysisId: null,
-        historyOpen: false,
-      };
+            };
   }
 }
 
@@ -426,14 +420,6 @@ export function useWorkbench() {
     }
   }, []);
 
-  const setHistoryOpen = useCallback(
-    (open: boolean) => {
-      dispatch({ type: "setHistoryOpen", open });
-      if (open) void loadHistory();
-    },
-    [loadHistory],
-  );
-
   const openAnalysis = useCallback(async (id: string): Promise<string | null> => {
     dispatch({ type: "loadingAnalysis", id });
     try {
@@ -455,7 +441,6 @@ export function useWorkbench() {
       retry,
       rerun,
       loadHistory,
-      setHistoryOpen,
       openAnalysis,
       dismissRejected: (key: string | "all") => dispatch({ type: "dismissRejected", key }),
       toggleSelect: (id: string) => dispatch({ type: "toggleSelect", id }),
@@ -476,7 +461,7 @@ export function useWorkbench() {
         dispatch({ type: "openViewer", target: { documentId, quote: null, locator: null, verified: null } }),
       setViewerOpen: (open: boolean) => dispatch({ type: "setViewerOpen", open }),
     }),
-    [refreshHealth, loadDocuments, uploadFiles, deleteDocument, analyse, retry, rerun, loadHistory, setHistoryOpen, openAnalysis],
+    [refreshHealth, loadDocuments, uploadFiles, deleteDocument, analyse, retry, rerun, loadHistory, openAnalysis],
   );
 
   return { state, actions };
