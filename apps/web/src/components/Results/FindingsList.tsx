@@ -1,15 +1,44 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Finding, FindingKind, Severity, SourceRef } from "@docbench/shared";
 import { CheckCircle2 } from "lucide-react";
-import { CATEGORY_LABEL, KIND_LABEL, SEVERITY_LABEL, SEVERITY_ORDER, SEVERITIES_SORTED } from "../../lib/format";
-import { Dot, KindTag, UnverifiedTag, type TagTone } from "../ui/Tag";
+import { KIND_LABEL, SEVERITY_LABEL, SEVERITY_ORDER, SEVERITIES_SORTED } from "../../lib/format";
+import { Dot, KindTag, type TagTone } from "../ui/Tag";
 import { EmptyState } from "../ui/EmptyState";
 import { SourceList } from "./SourceChip";
 
 export const SEVERITY_TONE: Record<Severity, TagTone> = { high: "red", medium: "amber", low: "slate", info: "teal" };
 
+/** Detail text clamped to three lines, with a toggle only when it actually overflows. */
+function Detail({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || open) return;
+    const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text, open]);
+
+  return (
+    <>
+      <p ref={ref} className={`finding__detail${open ? "" : " is-clamped"}`}>
+        {text}
+      </p>
+      {(overflows || open) && (
+        <button type="button" className="finding__more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? "Show less" : "Show more"}
+        </button>
+      )}
+    </>
+  );
+}
+
 function FindingRow({ finding, onOpen }: { finding: Finding; onOpen: (s: SourceRef) => void }) {
-  const unverified = finding.sources.length > 0 && finding.sources.every((s) => !s.verified);
   return (
     <tr>
       <td className="ft__sev">
@@ -19,21 +48,14 @@ function FindingRow({ finding, onOpen }: { finding: Finding; onOpen: (s: SourceR
         </span>
       </td>
       <td className="ft__finding">
-        <p className="ft__title">{finding.title}</p>
-        {finding.detail && <p className="ft__detail">{finding.detail}</p>}
-        <p className="ft__sub">
-          <span>{CATEGORY_LABEL[finding.category]}</span>
-          <span className="num">{Math.round(finding.confidence * 100)}% confidence</span>
-        </p>
+        <p className="finding__title">{finding.title}</p>
+        {finding.detail && <Detail text={finding.detail} />}
       </td>
       <td className="ft__kind">
-        <div className="ft__tags">
-          <KindTag kind={finding.kind} />
-          {unverified && <UnverifiedTag />}
-        </div>
+        <KindTag kind={finding.kind} />
       </td>
       <td className="ft__sources">
-        <SourceList sources={finding.sources} onOpen={onOpen} />
+        {finding.sources.length > 0 ? <SourceList sources={finding.sources} onOpen={onOpen} stacked /> : <span className="cell-none">No source</span>}
       </td>
     </tr>
   );
@@ -46,7 +68,10 @@ export function FindingsList({ findings, onOpen }: { findings: readonly Finding[
   const [sev, setSev] = useState<SevFilter>("all");
   const [kind, setKind] = useState<KindFilter>("all");
   const visible = useMemo(
-    () => findings.filter((f) => (sev === "all" || f.severity === sev) && (kind === "all" || f.kind === kind)),
+    () =>
+      findings
+        .filter((f) => (sev === "all" || f.severity === sev) && (kind === "all" || f.kind === kind))
+        .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.confidence - a.confidence),
     [findings, sev, kind],
   );
 
@@ -58,17 +83,19 @@ export function FindingsList({ findings, onOpen }: { findings: readonly Finding[
     );
   }
   const count = (s: Severity) => findings.filter((f) => f.severity === s).length;
+  const kindCount = (k: FindingKind) => findings.filter((f) => f.kind === k).length;
 
   return (
     <div className="findings">
       <div className="filters" role="toolbar" aria-label="Filter findings">
         <div className="seg" role="group" aria-label="Severity">
           <button type="button" aria-pressed={sev === "all"} onClick={() => setSev("all")}>
-            All <span className="num">{findings.length}</span>
+            All <span className="seg__n">{findings.length}</span>
           </button>
           {SEVERITIES_SORTED.filter((s) => count(s) > 0).map((s) => (
             <button key={s} type="button" aria-pressed={sev === s} onClick={() => setSev(sev === s ? "all" : s)}>
-              <Dot tone={SEVERITY_TONE[s]} /> {SEVERITY_LABEL[s]} <span className="num">{count(s)}</span>
+              <Dot tone={SEVERITY_TONE[s]} />
+              {SEVERITY_LABEL[s]} <span className="seg__n">{count(s)}</span>
             </button>
           ))}
         </div>
@@ -76,12 +103,26 @@ export function FindingsList({ findings, onOpen }: { findings: readonly Finding[
           {(["all", "extracted_fact", "ai_interpretation"] as const).map((k) => (
             <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
               {k === "all" ? "Any kind" : KIND_LABEL[k]}
+              {k !== "all" && <span className="seg__n">{kindCount(k)}</span>}
             </button>
           ))}
         </div>
       </div>
-      {visible.length === 0 && <p className="findings__none">No findings match these filters.</p>}
-      {visible.length > 0 && (
+      {visible.length === 0 ? (
+        <div className="panel-empty">
+          <p className="panel-empty__title">No findings match these filters</p>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={() => {
+              setSev("all");
+              setKind("all");
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
+      ) : (
         <div className="table-wrap">
           <table className="table ft">
             <thead>
@@ -93,11 +134,9 @@ export function FindingsList({ findings, onOpen }: { findings: readonly Finding[
               </tr>
             </thead>
             <tbody>
-              {[...visible]
-                .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.confidence - a.confidence)
-                .map((f) => (
-                  <FindingRow key={f.id} finding={f} onOpen={onOpen} />
-                ))}
+              {visible.map((f) => (
+                <FindingRow key={f.id} finding={f} onOpen={onOpen} />
+              ))}
             </tbody>
           </table>
         </div>

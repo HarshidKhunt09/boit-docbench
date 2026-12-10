@@ -1,5 +1,6 @@
 import type { MissingItem, SourceRef } from "@docbench/shared";
-import { CircleDashed, ListChecks } from "lucide-react";
+import { ListChecks } from "lucide-react";
+import { Dot } from "../ui/Tag";
 import { EmptyState } from "../ui/EmptyState";
 import { SourceList } from "./SourceChip";
 
@@ -15,14 +16,14 @@ export function MissingList({ items, onOpen }: { items: readonly MissingItem[]; 
     <ul className="missing">
       {items.map((m, i) => (
         <li key={`${m.item}-${i}`} className="missing__item">
-          <CircleDashed size={15} className="missing__icon" aria-hidden />
+          <span className="missing__dot">
+            <Dot tone="amber" />
+          </span>
           <div className="missing__body">
-            <p className="missing__title">
-              {m.item}
-              {m.expectedIn && <span className="missing__where">Expected in {m.expectedIn}</span>}
-            </p>
-            <p className="missing__reason">{m.reason}</p>
-            <SourceList sources={m.sources} onOpen={onOpen} />
+            <p className="missing__title">{m.item}</p>
+            {m.reason && <p className="missing__reason">{m.reason}</p>}
+            {m.expectedIn && <p className="missing__where">Expected in: {m.expectedIn}</p>}
+            {m.sources.length > 0 && <SourceList sources={m.sources} onOpen={onOpen} />}
           </div>
         </li>
       ))}

@@ -83,8 +83,8 @@ export function CopyMenu({ result }: { result: AnalysisResult }) {
 
   return (
     <div className="split" ref={root}>
-      <button type="button" className="btn btn--secondary btn--sm split__main" onClick={() => void copy("md")}>
-        <Copy size={14} aria-hidden /> Copy Markdown
+      <button type="button" className="btn btn--secondary btn--sm split__main" onClick={() => void copy("md")} title="Copy as Markdown">
+        <Copy size={16} aria-hidden /> Copy
       </button>
       <button
         ref={caret}
@@ -97,12 +97,18 @@ export function CopyMenu({ result }: { result: AnalysisResult }) {
         onClick={() => setOpen((o) => (o ? false : "first"))}
         onKeyDown={onCaretKey}
       >
-        <ChevronDown size={14} aria-hidden />
+        <ChevronDown size={16} aria-hidden />
       </button>
       {open && (
         <div ref={list} id="copy-menu" className="menu__list" role="menu" aria-label="Copy formats" onKeyDown={onMenuKey}>
+          <button type="button" role="menuitem" tabIndex={-1} onClick={() => void copy("md")}>
+            <Copy size={16} aria-hidden />
+            <span>
+              Copy as Markdown<small>Readable report for notes or email</small>
+            </span>
+          </button>
           <button type="button" role="menuitem" tabIndex={-1} onClick={() => void copy("json")}>
-            <FileJson size={14} aria-hidden />
+            <FileJson size={16} aria-hidden />
             <span>
               Copy as JSON<small>Full structured result</small>
             </span>
