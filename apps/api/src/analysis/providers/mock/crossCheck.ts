@@ -231,7 +231,7 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
       findings.push({
         category: "discrepancy",
         severity: level === "mismatch" ? rule.mismatch : rule.partial,
-        kind: "extracted_fact",
+        kind: "ai_interpretation",
         title: rule.title(level),
         detail: `${rule.label} differs across documents. ${lines.join("; ")}.${extra}`,
         confidence: level === "mismatch" ? 0.95 : 0.8,
@@ -263,7 +263,7 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
       findings.push({
         category: "risk",
         severity: "high",
-        kind: "extracted_fact",
+        kind: "ai_interpretation",
         title: refDate ? "Trade licence expired before the application date" : "Trade licence has expired",
         detail: `${d.name} is valid until ${f.value}${appDate ? `, but the application is dated ${appDate.f.value}` : ""} (${days} days later). Evidence of renewal is needed before approval.`,
         confidence: 0.95,
@@ -317,7 +317,7 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
     findings.push({
       category: exceeds ? "risk" : "insight",
       severity: exceeds ? "medium" : "info",
-      kind: exceeds ? "ai_interpretation" : "extracted_fact",
+      kind: "ai_interpretation",
       title: exceeds ? "Requested loan exceeds the unsecured exposure limit in the lending policy" : `${f.label}: ${f.value}`,
       detail: exceeds
         ? `The policy caps unsecured exposure at ${formatInr(limit!)}, and ${formatInr(requested!)} is requested.${collateral ? ` Collateral is offered (${collateral.value}), so the limit applies only to any unsecured portion.` : " No collateral is stated, so the loan would breach the limit."}`
@@ -332,7 +332,7 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
     for (const f of factsOf(d, "relevant_passage")) {
       if (limits.some((l) => l.f.quote === f.quote)) continue;
       findings.push({
-        category: "insight", severity: "info", kind: "extracted_fact",
+        category: "insight", severity: "info", kind: "ai_interpretation",
         title: `Relevant text in ${d.name}: ${f.label}`,
         detail: f.value, confidence: 0.6, sources: [src(d, f)],
       });
@@ -375,23 +375,26 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
     if (coveredOutstanding.has(o.f)) continue;
     missing.push({ item: humanise(o.f.value), reason: `Recorded as outstanding in ${o.d.name}.`, expectedIn: null, sources: [src(o.d, o.f)] });
   }
+  const expected = new Set<RawMissing>(); // inferred from what a loan file normally contains, not stated
   if (form) {
     for (const type of ["trade_licence", "financial_statements", "bank_statement", "kyc_note"] as const) {
       if (presentTypes.has(type) || missing.some((m) => docTypeFromText(m.item) === type)) continue;
       const title = form.facts.find((f) => f.field === "document_type")!;
-      missing.push({
+      const item: RawMissing = {
         item: humanise(type),
         reason: `A loan application normally needs a ${humanise(type).toLowerCase()}, and none was included in this analysis.`,
         expectedIn: "Case documents",
         sources: [src(form, title)],
-      });
+      };
+      expected.add(item);
+      missing.push(item);
     }
   }
   for (const m of missing) {
     findings.push({
       category: "missing",
       severity: /signature|gst/i.test(m.item) ? "high" : "medium",
-      kind: "extracted_fact",
+      kind: expected.has(m) || new Set(m.sources.map((x) => x.documentId)).size > 1 ? "ai_interpretation" : "extracted_fact",
       title: `Missing: ${m.item}`,
       detail: m.reason,
       confidence: 0.9,

@@ -26,6 +26,17 @@ export interface PipelineDeps {
   maxDocChars: number;
 }
 
+const INTERPRETED_CATEGORIES = new Set<Finding["category"]>(["discrepancy", "risk", "insight"]);
+
+/**
+ * Comparing documents, judging a risk or drawing an insight is always an interpretation, whoever
+ * produced it; only a single document's stated fact (e.g. an unsigned declaration) stays a fact.
+ */
+export function interpretedKind(category: Finding["category"], sources: SourceRef[]): Finding["kind"] | null {
+  const documents = new Set(sources.map((s) => s.documentId));
+  return documents.size > 1 || INTERPRETED_CATEGORIES.has(category) ? "ai_interpretation" : null;
+}
+
 /** load -> select context -> per-document pass (parallel) -> cross-document pass (facts only) -> verify -> persist. */
 export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisRequest): Promise<AnalysisResult> {
   const started = Date.now();
@@ -118,7 +129,7 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
         sourceless++;
         continue;
       }
-      let kind = f.kind;
+      let kind = interpretedKind(f.category, sources) ?? f.kind;
       if (!sources.some((s) => s.verified)) {
         kind = "ai_interpretation";
         warnings.push(`"${f.title}": no cited quote was found in the source text; shown as an AI interpretation.`);

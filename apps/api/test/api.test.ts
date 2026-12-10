@@ -96,7 +96,7 @@ describe("DocBench API (end to end, mock provider)", () => {
 
   it("licence number mismatch: TL-2024-55812 vs TL-2024-55821", () => {
     const f = find(/licence number/i);
-    expect(f).toMatchObject({ category: "discrepancy", severity: "high", kind: "extracted_fact" });
+    expect(f).toMatchObject({ category: "discrepancy", severity: "high", kind: "ai_interpretation" });
     expectSource(f, "01-loan-application-form.pdf", "TL-2024-55812");
     expectSource(f, "02-trade-licence.txt", "TL-2024-55821");
     expect(f.sources.find((s) => s.documentId === idOf("02-trade-licence.txt"))!.locator).toBe("line 3");
@@ -147,6 +147,16 @@ describe("DocBench API (end to end, mock provider)", () => {
     expectSource(gst, "01-loan-application-form.pdf", "GST certificate");
     expectSource(gst, "06-kyc-note.md", "GST certificate not yet received");
     expectSource(find(/signature/i), "01-loan-application-form.pdf", "not signed");
+  });
+
+  it("labels comparisons and judgements as interpretations, single-document statements as facts", () => {
+    for (const f of result.findings) {
+      const docs = new Set(f.sources.map((s) => s.documentId)).size;
+      if (docs > 1 || ["discrepancy", "risk", "insight"].includes(f.category)) expect(f.kind, f.title).toBe("ai_interpretation");
+    }
+    expect(find(/expired/i).kind).toBe("ai_interpretation");
+    expect(find(/GST certificate/).kind).toBe("ai_interpretation");
+    expect(find(/signature/i).kind).toBe("extracted_fact");
   });
 
   it("employee count mismatch: 42 vs 38", () => {
