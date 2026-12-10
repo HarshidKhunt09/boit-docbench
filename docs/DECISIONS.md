@@ -11,14 +11,14 @@ Short records of the main design choices. Each one lists the context, the decisi
 ## ADR-002: Verify every citation against stored text
 
 - **Context:** LLMs can paraphrase or invent quotes, and analysts need evidence they can trust.
-- **Decision:** After the analysis, normalise each quote (whitespace, case, typographic quotes) and check that it is a substring of the cited document's full stored text. Set `verified` and correct the locator. Findings whose sources are all unverified are kept, but they are downgraded to `ai_interpretation`.
+- **Decision:** After the analysis, normalise each quote (whitespace, case, typographic quotes) and look for it in the cited document's full stored text only (see ADR-011 for how strictly). Set `verified` and correct the locator. Findings whose sources are all unverified are kept, but they are downgraded to `ai_interpretation`.
 - **Consequences:** Fabricated quotes are visible in the UI and never presented as facts. Verification proves that a quote exists, not that the reasoning built on it is correct.
 
 ## ADR-003: Explicit fact vs interpretation labelling
 
 - **Context:** The brief asks the product to separate what a document says from what the AI concludes.
-- **Decision:** Add `kind: extracted_fact | ai_interpretation` to every finding in the shared contract. The summary is always an interpretation. The UI shows a distinct tag for each kind and an "unverified" tag on citations that were not found.
-- **Consequences:** The distinction can be checked in the API, exports and UI, and the verifier enforces it. The model's own labelling can still be imperfect for borderline cases.
+- **Decision:** Add `kind: extracted_fact | ai_interpretation` to every finding in the shared contract. The pipeline sets it by policy rather than trusting the model: any finding with sources in more than one document, and any `discrepancy`, `risk` or `insight`, is an interpretation; a single document's stated item (for example an unsigned declaration) is a fact; anything without a verified quote is an interpretation. The summary is always an interpretation. The UI shows a distinct tag for each kind and an "Unverified" tag on citations that were not found.
+- **Consequences:** The distinction is consistent across providers and can be checked in the API, exports and UI. Most findings are interpretations by design, because comparing documents is reasoning, even when each side is a verified quote.
 
 ## ADR-004: SQLite through built-in `node:sqlite`
 
@@ -44,8 +44,32 @@ Short records of the main design choices. Each one lists the context, the decisi
 - **Decision:** Keep all request and response schemas, enums and limits in `packages/shared`. The server validates inputs with them, and the web client parses responses with them.
 - **Consequences:** There is one source of truth for types and validation rules, such as the instruction length. A contract change shows up as a typecheck failure in both apps.
 
-## ADR-008: Three-pane workbench UI with click-to-source
+## ADR-008: Workbench UI with click-to-source (superseded in layout by ADR-012)
 
 - **Context:** Analysts need to check evidence quickly. A chat transcript makes structured results and side-by-side checking awkward.
-- **Decision:** Use three panes: case documents, instruction and tabbed results (summary, discrepancies, comparison, missing, key values), and a source viewer. Every citation is a chip that opens the document and highlights the quote.
-- **Consequences:** Results are scannable and each one can be checked in one click. The layout needs a responsive fallback, so the panes stack and the viewer becomes a drawer on small screens.
+- **Decision:** Structured, tabbed results (summary, discrepancies, comparison, missing, key values) instead of a chat. Every citation is a chip that opens the document in a source viewer and highlights the quote. The first version used three panes (documents, results, viewer).
+- **Consequences:** Results are scannable and each one can be checked in one click. The three-pane layout was later replaced (ADR-012).
+
+## ADR-009: Deterministic rule checks as a safety net over LLM facts
+
+- **Context:** In end-to-end runs the model sometimes missed high-stakes issues (a transposed licence number, undisclosed loans), compared figures from different years, or compared a registered address with a residential one. A second, larger prompt would not make this reliable.
+- **Decision:** After the LLM cross-document pass, run the deterministic rule engine (the offline analyst's `crossCheck`) over the same per-document facts, after mapping the model's field names onto canonical ones. Merge by canonical field and the documents involved: when a rule finding covers a model finding, the rule finding replaces it; rule findings the model missed are added; comparison rows and missing items are deduplicated the same way. Model "discrepancies" between fields that must never be compared are dropped. Rule metadata never reaches the model or the UI.
+- **Consequences:** Each issue is reported once, and the core checks no longer depend on the model noticing them. The rules only know the fields they were written for, so they add coverage, not general understanding. The model's summary text is not rewritten, so it can still mention a point the merge removed.
+
+## ADR-010: Period-aware financial comparisons
+
+- **Context:** The financial statements hold two fiscal years. Comparing the declared FY2025-26 revenue with the first revenue row found (FY2024-25) produces a wrong figure in a high-severity finding.
+- **Decision:** Every fact carries a structured `period` (`FY2025-26`). The model's period wins when readable; a CSV fact otherwise takes the fiscal-year column of the row its quote verifies to (not the row the model claimed); other facts take a year written in their label or quote. Amounts are compared only within the same period. When the other document has no figure for the same period, the result is a low-severity insight saying so, not a discrepancy. Document order is never used to choose between undated values; when no period is asked for, the latest one is used.
+- **Consequences:** Revenue, net profit, debt and employee findings cite the matching audited row (for example row 5 for FY2025-26 revenue). Several undated values for the same field are treated as ambiguous and not compared.
+
+## ADR-011: Citation verification on token boundaries, nearest the claimed locator
+
+- **Context:** Plain substring matching verified `500000` inside `17500000` and `TL-1` inside `TL-12`, and when a short quote (a CSV value) appeared on several rows, the first occurrence won, so the locator could be corrected to the wrong row.
+- **Decision:** A match must not be glued to a letter or digit on either side. When a quote occurs more than once, the occurrence inside the claimed locator's range wins, then the one nearest to it, then the first. The web viewer applies the same rules when it highlights a quote.
+- **Consequences:** "Verified" means the exact token sequence exists in the cited document near where the model said it was. Locators point at the right row or line. A quote that only exists as part of a longer number is reported as unverified.
+
+## ADR-012: Navigation sidebar and documents table
+
+- **Context:** The three-pane layout put documents, recent analyses, results and the viewer side by side. It was cramped on laptops, truncated file names, and mixed navigation with content.
+- **Decision:** A left navigation with two pages behind hash routes (`#/case`, `#/history`), no router dependency. Case review is a single column of three cards: a documents table (select-all, full names, type, length, size, added, view/remove, one collapsed notice for refused files), the instruction composer, and the results. History is its own table page. The source viewer is a slide-over panel at every width.
+- **Consequences:** Each page has one job, names and metadata are readable, and reload and back/forward work. Results sit below the documents, so the page scrolls; opening a history row scrolls to them.
