@@ -123,7 +123,7 @@ export function SourceViewer({
           </p>
           {target.quote && (
             <p className="viewer__cited">
-              {match ? "Highlighted quote at" : "Cited at"} <span className="viewer__loc">{target.locator}</span>
+              {match ? "Highlighted quote at" : "Cited at"} <span className={`viewer__loc${match ? " is-hit" : ""}`}>{target.locator}</span>
               {target.verified === false && <UnverifiedTag />}
             </p>
           )}

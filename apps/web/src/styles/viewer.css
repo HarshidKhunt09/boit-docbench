@@ -18,9 +18,10 @@
 .viewer__cited { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--label); font-size: var(--fs-13); line-height: 18px; }
 .viewer__loc {
   display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px;
-  background: var(--warn-bg); border: 1px solid var(--warn-bd); color: var(--fg);
+  background: var(--muted); border: 1px solid var(--border); color: var(--fg);
   font-family: var(--font-mono); font-size: var(--fs-12); line-height: 16px;
 }
+.viewer__loc.is-hit { background: var(--warn-bg); border-color: var(--warn-bd); }
 
 /* Quote not found: a neutral callout. */
 .viewer__notice {

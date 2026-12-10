@@ -277,14 +277,14 @@
   .results__head { flex-direction: column; gap: 12px; padding: 16px 16px 0; }
   .results__warn { padding: 12px 16px 0; }
   .legend { padding: 12px 16px 0; }
-  .legend__sep { display: none; }
+  .legend > .legend__sep { display: none; }
   .results__tabs .tabs { padding: 0 16px; gap: 20px; }
   .results__panel { padding: 16px; }
   .results__cites { margin-left: 0; }
   .results__meta { gap: 8px 0; }
   .results__meta .tag { flex-basis: auto; }
 }
-@container results (max-width: 420px) {
+@container results (max-width: 300px) {
   .metrics { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 799px) {
