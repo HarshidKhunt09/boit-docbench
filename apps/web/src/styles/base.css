@@ -88,6 +88,7 @@ code { padding: 2px 4px; border-radius: 4px; background: var(--muted); color: va
   .app { display: block; }
   .main { overflow: visible; }
   .page { padding: 20px 16px 32px; gap: 16px; }
+  .page__results { scroll-margin-top: calc(var(--topbar) + 16px); }
   .page-head { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "meta" "action"; }
   .page-head__action { margin-top: 12px; }
   .card-head { padding: 16px; }
