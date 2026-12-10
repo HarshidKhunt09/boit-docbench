@@ -1,0 +1,9 @@
+company,fiscal_year,metric,value_inr,source
+Northwind Bakery Pvt Ltd,FY2024-25,revenue,17500000,audited
+Northwind Bakery Pvt Ltd,FY2024-25,net_profit,2100000,audited
+Northwind Bakery Pvt Ltd,FY2024-25,total_debt,1200000,audited
+Northwind Bakery Pvt Ltd,FY2025-26,revenue,19200000,audited
+Northwind Bakery Pvt Ltd,FY2025-26,net_profit,2450000,audited
+Northwind Bakery Pvt Ltd,FY2025-26,total_debt,1850000,audited
+Northwind Bakery Pvt Ltd,FY2025-26,cash_and_equivalents,3100000,audited
+Northwind Bakery Pvt Ltd,FY2025-26,employees,38,management

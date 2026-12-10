@@ -1,0 +1,78 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 686 >>
+stream
+BT /F1 11 Tf 56 750 Td 15 TL
+/F1 15 Tf (Business Loan Application - Form BL-7) Tj T* /F1 11 Tf
+(Application reference: NWB-2026-118) Tj T*
+(Application date: 04 November 2026) Tj T*
+() Tj T*
+(SECTION A - APPLICANT) Tj T*
+(Applicant name: Priya Raman) Tj T*
+(Role: Managing Director) Tj T*
+(Date of birth: 12 June 1986) Tj T*
+(Contact email: priya.raman@northwind-bakery.example) Tj T*
+() Tj T*
+(SECTION B - BUSINESS) Tj T*
+(Registered company name: Northwind Bakery Pvt Ltd) Tj T*
+(Company registration no: NWB-77341) Tj T*
+(Registered address: 14 Lakeview Road, Pune 411001) Tj T*
+(Trade licence no: TL-2024-55812) Tj T*
+(Years in operation: 6) Tj T*
+(Number of employees: 42) Tj T*
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 703 >>
+stream
+BT /F1 11 Tf 56 750 Td 15 TL
+(SECTION C - FINANCIALS \(as declared by applicant\)) Tj T*
+(Annual revenue FY2025-26: INR 2,40,00,000) Tj T*
+(Net profit FY2025-26: INR 31,50,000) Tj T*
+(Existing loans outstanding: None) Tj T*
+() Tj T*
+(SECTION D - LOAN REQUEST) Tj T*
+(Loan amount requested: INR 50,00,000) Tj T*
+(Purpose: Second production unit and ovens) Tj T*
+(Tenure requested: 60 months) Tj T*
+(Collateral offered: Plant and machinery) Tj T*
+() Tj T*
+(SECTION E - DECLARATION) Tj T*
+(I confirm the information above is true and complete.) Tj T*
+(Signature: ____________  \(not signed\)) Tj T*
+(Attachments listed: trade licence, financial statements,) Tj T*
+(bank statement, GST certificate) Tj T*
+ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000317 00000 n 
+0000001054 00000 n 
+0000001180 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1934
+%%EOF
