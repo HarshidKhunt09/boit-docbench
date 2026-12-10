@@ -183,7 +183,12 @@ function reducer(state: WorkbenchState, action: Action): WorkbenchState {
     case "instruction":
       return { ...state, instruction: action.value };
     case "runStart":
-      return { ...state, run: { status: "running", startedAt: action.startedAt, request: action.request } };
+      // Starting a run cancels any history item that was still loading.
+      return {
+        ...state,
+        run: { status: "running", startedAt: action.startedAt, request: action.request },
+        loadingAnalysisId: null,
+      };
     case "runDone":
       return { ...state, run: { status: "done" }, result: action.result };
     case "runFailed":
@@ -205,13 +210,15 @@ function reducer(state: WorkbenchState, action: Action): WorkbenchState {
     case "loadingAnalysis":
       return { ...state, loadingAnalysisId: action.id };
     case "analysisLoaded":
+      // A running analysis owns the results area; never let a history load replace it.
+      if (state.run.status === "running") return { ...state, loadingAnalysisId: null };
       return {
         ...state,
         result: action.result,
         instruction: action.result.instruction,
         run: { status: "done" },
         loadingAnalysisId: null,
-            };
+      };
   }
 }
 
@@ -250,6 +257,31 @@ export function useWorkbench() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const stateRef = useRef(state);
   stateRef.current = state;
+  /** Latest analysis run; responses from older runs are ignored. */
+  const runSeq = useRef(0);
+  const running = useRef(false);
+  /** In-flight "open past analysis" request; a newer click aborts the older one. */
+  const openCtrl = useRef<AbortController | null>(null);
+  /** Latest history refresh; older list responses are ignored. */
+  const historySeq = useRef(0);
+
+  const cancelOpen = useCallback(() => {
+    openCtrl.current?.abort();
+    openCtrl.current = null;
+  }, []);
+
+  const refreshHistory = useCallback(async (reportError: boolean) => {
+    const seq = ++historySeq.current;
+    try {
+      const items = await api.listAnalyses();
+      if (seq === historySeq.current) dispatch({ type: "history", items });
+    } catch (err) {
+      // The sidebar list is secondary; on a background refresh it keeps its previous content.
+      if (reportError && seq === historySeq.current) {
+        dispatch({ type: "historyFailed", message: api.toApiError(err).message });
+      }
+    }
+  }, []);
 
   const refreshHealth = useCallback(async () => {
     try {
@@ -271,11 +303,8 @@ export function useWorkbench() {
   useEffect(() => {
     void refreshHealth();
     void loadDocuments();
-    api
-      .listAnalyses()
-      .then((items) => dispatch({ type: "history", items }))
-      .catch((err: unknown) => dispatch({ type: "historyFailed", message: api.toApiError(err).message }));
-  }, [refreshHealth, loadDocuments]);
+    void refreshHistory(true);
+  }, [refreshHealth, loadDocuments, refreshHistory]);
 
   /** Client-side pre-checks mirror the server's cheap checks so one bad file never sinks a batch. */
   const uploadFiles = useCallback(async (input: readonly File[]) => {
@@ -379,21 +408,29 @@ export function useWorkbench() {
     }
   }, []);
 
-  const runAnalysis = useCallback(async (request: CreateAnalysisRequest) => {
-    dispatch({ type: "runStart", request, startedAt: Date.now() });
-    try {
-      const result = await api.createAnalysis(request);
-      dispatch({ type: "runDone", result });
+  const runAnalysis = useCallback(
+    async (request: CreateAnalysisRequest) => {
+      // Guard synchronously: state only says "running" after the next render.
+      if (running.current) return;
+      running.current = true;
+      cancelOpen();
+      const seq = ++runSeq.current;
+      dispatch({ type: "runStart", request, startedAt: Date.now() });
       try {
-        dispatch({ type: "history", items: await api.listAnalyses() });
-      } catch {
-        // The sidebar list is secondary; it keeps its previous content.
+        const result = await api.createAnalysis(request);
+        if (seq !== runSeq.current) return;
+        dispatch({ type: "runDone", result });
+        void refreshHistory(false);
+      } catch (err) {
+        if (seq !== runSeq.current) return;
+        const e = api.toApiError(err);
+        dispatch({ type: "runFailed", error: { code: e.code, message: e.message }, request });
+      } finally {
+        if (seq === runSeq.current) running.current = false;
       }
-    } catch (err) {
-      const e = api.toApiError(err);
-      dispatch({ type: "runFailed", error: { code: e.code, message: e.message }, request });
-    }
-  }, []);
+    },
+    [cancelOpen, refreshHistory],
+  );
 
   const analyse = useCallback(() => {
     const s = stateRef.current;
@@ -412,20 +449,28 @@ export function useWorkbench() {
     void runAnalysis({ instruction: s.result.instruction, documentIds: s.result.documents.map((d) => d.id) });
   }, [runAnalysis]);
 
-  const loadHistory = useCallback(async () => {
-    try {
-      dispatch({ type: "history", items: await api.listAnalyses() });
-    } catch (err) {
-      dispatch({ type: "historyFailed", message: api.toApiError(err).message });
-    }
-  }, []);
+  const loadHistory = useCallback(() => refreshHistory(true), [refreshHistory]);
 
+  /**
+   * Open a past analysis. Ignored while a run is in progress (the run owns the
+   * results area). A newer click aborts an older one, so the last click wins.
+   * Resolves to an error message, or null on success / when superseded.
+   */
   const openAnalysis = useCallback(async (id: string): Promise<string | null> => {
+    if (running.current) return null;
+    openCtrl.current?.abort();
+    const ctrl = new AbortController();
+    openCtrl.current = ctrl;
     dispatch({ type: "loadingAnalysis", id });
     try {
-      dispatch({ type: "analysisLoaded", result: await api.getAnalysis(id) });
+      const result = await api.getAnalysis(id, ctrl.signal);
+      if (openCtrl.current !== ctrl) return null;
+      openCtrl.current = null;
+      dispatch({ type: "analysisLoaded", result });
       return null;
     } catch (err) {
+      if (ctrl.signal.aborted || openCtrl.current !== ctrl) return null;
+      openCtrl.current = null;
       dispatch({ type: "loadingAnalysis", id: null });
       return api.toApiError(err).message;
     }

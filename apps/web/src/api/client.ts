@@ -126,8 +126,8 @@ export function listAnalyses(): Promise<AnalysisListItem[]> {
   return request("/analyses", z.array(AnalysisListItemSchema));
 }
 
-export function getAnalysis(id: string): Promise<AnalysisResult> {
-  return request(`/analyses/${encodeURIComponent(id)}`, AnalysisResultSchema);
+export function getAnalysis(id: string, signal?: AbortSignal): Promise<AnalysisResult> {
+  return request(`/analyses/${encodeURIComponent(id)}`, AnalysisResultSchema, { signal: signal ?? null });
 }
 
 /**

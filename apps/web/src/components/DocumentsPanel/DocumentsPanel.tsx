@@ -6,18 +6,18 @@ import { UploadRow } from "./UploadRow";
 import { RejectedRow } from "./RejectedRow";
 import { RecentAnalyses } from "../Sidebar/RecentAnalyses";
 import { Spinner } from "../ui/Spinner";
+import { useToast } from "../ui/Toast";
 
 /** Left sidebar: documents, rejected files and recent analyses. */
-export function DocumentsPanel({
-  state,
-  actions,
-  onOpenAnalysis,
-}: {
-  state: WorkbenchState;
-  actions: WorkbenchActions;
-  onOpenAnalysis: (id: string) => void;
-}) {
+export function DocumentsPanel({ state, actions }: { state: WorkbenchState; actions: WorkbenchActions }) {
   const { documents, selected, uploads, rejected, health } = state;
+  const notify = useToast();
+  const running = state.run.status === "running";
+  const openAnalysis = (id: string) => {
+    void actions.openAnalysis(id).then((error) => {
+      if (error) notify(`Couldn't open that analysis. ${error}`, "error");
+    });
+  };
   const limits = health.status === "ok" ? health.data.limits : null;
   const limitsText = `PDF, TXT, MD, CSV, PNG, JPG · ${limits?.maxFileMb ?? 10} MB each`;
   const allSelected = documents.length > 0 && selected.length === documents.length;
@@ -120,7 +120,8 @@ export function DocumentsPanel({
           error={state.historyError}
           currentId={state.result?.id ?? null}
           loadingId={state.loadingAnalysisId}
-          onOpen={onOpenAnalysis}
+          disabled={running}
+          onOpen={openAnalysis}
         />
       </section>
     </nav>

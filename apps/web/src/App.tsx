@@ -44,7 +44,7 @@ export function App() {
           Skip to instruction
         </a>
         <TopBar health={state.health} onRetryHealth={() => void actions.refreshHealth()} />
-        <DocumentsPanel state={state} actions={actions} onOpenAnalysis={(id) => void actions.openAnalysis(id)} />
+        <DocumentsPanel state={state} actions={actions} />
         <main id="main" className="pane pane--center" aria-busy={running}>
           <div className="center">
             <CaseHeader state={state} />

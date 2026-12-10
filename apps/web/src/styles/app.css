@@ -317,7 +317,10 @@ button.doc-row__name:hover { text-decoration: underline; text-underline-offset: 
   display: flex; flex-direction: column; width: 100%; padding: 6px 8px; border: 0;
   border-radius: var(--r-control); background: none; text-align: left; transition: background var(--t);
 }
-.recent__item:hover { background: var(--hover); }
+.recent__item:hover:not(:disabled) { background: var(--hover); }
+.recent__item:disabled { cursor: not-allowed; }
+.recent.is-disabled { opacity: 0.55; }
+.recent__note { margin-bottom: 4px; }
 .recent__item.is-current { background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
 .recent__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .recent__meta { display: flex; align-items: center; gap: 10px; color: var(--ink-4); font-size: var(--fs-12); line-height: 18px; }
@@ -606,10 +609,11 @@ button.doc-row__name:hover { text-decoration: underline; text-underline-offset: 
 /* Toast */
 .toast-region { position: fixed; left: 50%; bottom: 24px; z-index: 200; transform: translateX(-50%); }
 .toast {
-  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: var(--r-card);
+  display: inline-flex; align-items: flex-start; gap: 8px; min-height: 36px; width: max-content; max-width: min(520px, calc(100vw - 32px));
+  padding: 8px 14px; border-radius: var(--r-card); line-height: 20px;
   background: var(--primary); color: #fff; font-weight: 500; box-shadow: var(--shadow-pop); animation: rise 160ms var(--ease);
 }
-.toast__icon { flex: none; }
+.toast__icon { flex: none; margin-top: 3px; }
 .toast--success .toast__icon { color: #8fd6ab; }
 .toast--error .toast__icon { color: #ff9b91; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
