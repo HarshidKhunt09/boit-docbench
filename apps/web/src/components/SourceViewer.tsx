@@ -1,0 +1,178 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, FileSearch, X } from "lucide-react";
+import type { DocumentDetail } from "@docbench/shared";
+import * as api from "../api/client";
+import type { ViewerTarget } from "../state/useWorkbench";
+import { documentShape, formatNumber } from "../lib/format";
+import { findQuoteInSegments, splitByRange } from "../lib/highlight";
+import { FormatBadge } from "./ui/FormatBadge";
+import { Spinner } from "./ui/Spinner";
+import { EmptyState } from "./ui/EmptyState";
+import { UnverifiedTag } from "./ui/Tag";
+
+type Load = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ok"; doc: DocumentDetail };
+
+const cache = new Map<string, DocumentDetail>();
+
+function useDocument(id: string | null): Load {
+  const [load, setLoad] = useState<Load>({ status: "idle" });
+  useEffect(() => {
+    if (!id) {
+      setLoad({ status: "idle" });
+      return;
+    }
+    const hit = cache.get(id);
+    if (hit) {
+      setLoad({ status: "ok", doc: hit });
+      return;
+    }
+    const ctrl = new AbortController();
+    setLoad({ status: "loading" });
+    api
+      .getDocument(id, ctrl.signal)
+      .then((doc) => {
+        cache.set(id, doc);
+        setLoad({ status: "ok", doc });
+      })
+      .catch((err: unknown) => {
+        if (ctrl.signal.aborted) return;
+        setLoad({ status: "error", message: api.toApiError(err).message });
+      });
+    return () => ctrl.abort();
+  }, [id]);
+  return load;
+}
+
+export function SourceViewer({
+  target,
+  onClose,
+  asDrawer,
+}: {
+  target: ViewerTarget | null;
+  onClose: () => void;
+  asDrawer: boolean;
+}) {
+  const load = useDocument(target?.documentId ?? null);
+  const markRef = useRef<HTMLElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const doc = load.status === "ok" ? load.doc : null;
+
+  const match = useMemo(() => {
+    if (!doc || !target?.quote) return null;
+    return findQuoteInSegments(doc.segments, target.quote, target.locator ?? undefined);
+  }, [doc, target?.quote, target?.locator]);
+
+  useEffect(() => {
+    if (asDrawer && target) closeRef.current?.focus();
+  }, [asDrawer, target]);
+
+  useEffect(() => {
+    if (!doc) return;
+    if (markRef.current) {
+      markRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
+    } else {
+      bodyRef.current?.scrollTo({ top: 0 });
+    }
+  }, [doc, match, target?.nonce]);
+
+  const header = (
+    <div className="viewer__head">
+      <div className="viewer__title">
+        <h2 className="pane__title">Source viewer</h2>
+        {doc && (
+          <p className="viewer__doc" title={doc.originalName}>
+            <FormatBadge format={doc.format} />
+            <span className="viewer__name">{doc.originalName}</span>
+          </p>
+        )}
+      </div>
+      <button ref={closeRef} type="button" className="icon-btn" aria-label="Close source viewer" title="Close (Esc)" onClick={onClose}>
+        <X size={16} aria-hidden />
+      </button>
+    </div>
+  );
+
+  let body;
+  if (!target) {
+    body = (
+      <EmptyState icon={<FileSearch size={20} />} title="No source open">
+        Click a source chip on any finding, or a document name on the left, to read it here with the cited quote highlighted.
+      </EmptyState>
+    );
+  } else if (load.status === "loading" || load.status === "idle") {
+    body = (
+      <div className="viewer__loading">
+        <Spinner /> Loading document…
+      </div>
+    );
+  } else if (load.status === "error") {
+    body = <div className="inline-note inline-note--error" role="alert">{load.message}</div>;
+  } else if (doc) {
+    const shape = documentShape(doc);
+    body = (
+      <>
+        <p className="viewer__stats">
+          {shape && <span>{shape}</span>}
+          <span className="num">{formatNumber(doc.charCount)} chars</span>
+          <span>{doc.segments.length} segments</span>
+        </p>
+        {target.quote && (
+          <div className={`viewer__quote${match ? "" : " viewer__quote--missing"}`}>
+            <div className="viewer__quote-head">
+              <span>
+                Cited at <span className="mono">{target.locator}</span>
+              </span>
+              {target.verified === false && <UnverifiedTag />}
+            </div>
+            <q>{target.quote}</q>
+            {!match && (
+              <p className="viewer__quote-note">
+                <AlertTriangle size={12} aria-hidden /> This exact text wasn't found in the document, so nothing is highlighted.
+              </p>
+            )}
+          </div>
+        )}
+        {doc.warnings.length > 0 && (
+          <ul className="warnings warnings--compact">
+            {doc.warnings.map((w, i) => (
+              <li key={i}>
+                <AlertTriangle size={12} aria-hidden /> {w}
+              </li>
+            ))}
+          </ul>
+        )}
+        <ol className="segments">
+          {doc.segments.map((seg, i) => {
+            const range = match && match.index === i ? match.range : null;
+            return (
+              <li key={seg.seq} className={`segment${range ? " segment--hit" : ""}`}>
+                <span className="segment__loc">{seg.locator}</span>
+                <p className="segment__text">
+                  {splitByRange(seg.text, range).map((part, j) =>
+                    part.highlighted ? (
+                      <mark key={j} ref={markRef}>
+                        {part.text}
+                      </mark>
+                    ) : (
+                      <span key={j}>{part.text}</span>
+                    ),
+                  )}
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+      </>
+    );
+  }
+
+  return (
+    <aside className={`pane pane--viewer${asDrawer ? " is-drawer" : ""}`} aria-label="Source viewer" role={asDrawer ? "dialog" : undefined} aria-modal={asDrawer || undefined}>
+      {header}
+      <div className="pane__body viewer__body" ref={bodyRef}>
+        {body}
+      </div>
+    </aside>
+  );
+}
