@@ -14,7 +14,9 @@ import { AppError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
 import { mapSettled } from "../lib/concurrency.js";
 import { logger } from "../lib/logger.js";
-import type { CrossDocumentOutput, LlmProvider, RawSource } from "./providers/types.js";
+import { normalizeText } from "../lib/normalize.js";
+import { canonicalField, missingKey } from "./providers/mock/fields.js";
+import type { CrossDocumentOutput, LlmProvider, RawFact, RawSource } from "./providers/types.js";
 import type { PerDocumentOutput } from "./providers/types.js";
 import { withPeriod } from "./periods.js";
 import { withRuleChecks } from "./ruleChecks.js";
@@ -154,10 +156,29 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
       })),
     }));
 
+    // facts by document and canonical field, to give unsourced cells and missing items a citation
+    const canon = (field: string): string => canonicalField(field.replace(/_/g, " "));
+    const factsByDoc = new Map(documents.map((d, i) => [d.id, perDocRaw[i]!.facts.map((f) => ({ f, field: canon(f.field) }))]));
+    const factSource = (documentId: string, f: RawFact): SourceRef => verifier.verify({ documentId, locator: f.locator, quote: f.quote });
+
+    // the attachment list that names a missing item is the best available citation for it
+    const attachmentSources = (item: string): SourceRef[] => {
+      const key = missingKey(item);
+      const word = item.toLowerCase().split(/\s+/).find((w) => w.length > 2) ?? "";
+      for (const d of documents) {
+        for (const { f, field } of factsByDoc.get(d.id) ?? []) {
+          if (field !== "attachments") continue;
+          const listed = f.value.split(/,|;|\band\b/i).map((x) => x.trim()).filter(Boolean);
+          if (listed.some((x) => missingKey(x) === key) || (word && f.value.toLowerCase().includes(word))) return [factSource(d.id, f)];
+        }
+      }
+      return [];
+    };
     const findings: Finding[] = [];
     let sourceless = 0;
     for (const f of cross.findings) {
-      const sources = verifyAll(f.sources);
+      let sources = verifyAll(f.sources);
+      if (sources.length === 0 && f.category === "missing") sources = attachmentSources(f.title.replace(/^missing\s*[:-]?\s*/i, ""));
       if (sources.length === 0) {
         sourceless++;
         continue;
@@ -173,6 +194,7 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
 
     const comparison: ComparisonRow[] = cross.comparison.map((row) => {
       const byDoc = new Map(row.cells.map((c) => [c.documentId, c]));
+      const field = canon(row.field);
       return {
         field: row.field,
         label: row.label,
@@ -180,20 +202,23 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
         note: row.note,
         cells: documents.map((d) => {
           const c = byDoc.get(d.id);
-          const value = c?.value ?? null;
-          const source =
-            c && value !== null && c.quote ? verifier.verify({ documentId: d.id, locator: c.locator ?? "", quote: c.quote }) : null;
-          return { documentId: d.id, value, source };
+          if (!c || c.value === null) return { documentId: d.id, value: null, source: null };
+          if (c.quote) return { documentId: d.id, value: c.value, source: verifier.verify({ documentId: d.id, locator: c.locator ?? "", quote: c.quote }) };
+          // a value without a quote is shown only when a fact of this document backs it
+          const candidates = (factsByDoc.get(d.id) ?? []).filter((x) => x.field === field);
+          const backing =
+            candidates.find((x) => normalizeText(x.f.value) === normalizeText(c.value!)) ?? (candidates.length === 1 ? candidates[0] : undefined);
+          return backing
+            ? { documentId: d.id, value: backing.f.value, source: factSource(d.id, backing.f) }
+            : { documentId: d.id, value: null, source: null };
         }),
       };
     });
 
-    const missing: MissingItem[] = cross.missing.map((m) => ({
-      item: m.item,
-      reason: m.reason,
-      expectedIn: m.expectedIn,
-      sources: verifyAll(m.sources),
-    }));
+    const missing: MissingItem[] = cross.missing.map((m) => {
+      const sources = verifyAll(m.sources);
+      return { item: m.item, reason: m.reason, expectedIn: m.expectedIn, sources: sources.length > 0 ? sources : attachmentSources(m.item) };
+    });
     if (dropped > 0) warnings.push(`${dropped} citation(s) referenced documents outside this analysis and were removed.`);
 
     const allSources = [

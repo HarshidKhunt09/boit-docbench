@@ -3,7 +3,7 @@ import request from "supertest";
 import { AnalysisResultSchema, type SourceRef } from "@docbench/shared";
 import { interpretedKind } from "../src/analysis/pipeline.js";
 import { MockProvider } from "../src/analysis/providers/mock.js";
-import type { CallOptions, PerDocumentInput } from "../src/analysis/providers/types.js";
+import type { CallOptions, CrossDocumentInput, CrossDocumentOutput, PerDocumentInput } from "../src/analysis/providers/types.js";
 import { mapSettled } from "../src/lib/concurrency.js";
 import { AppError } from "../src/lib/errors.js";
 import { buildTestApp, offlineOcr, samplePath, type TestApp } from "./helpers.js";
@@ -124,6 +124,55 @@ describe("provider failures and the analysis deadline", () => {
       const res = await request(t.app).post("/api/analyses").send({ instruction: "Identify inconsistencies", documentIds: await upload(t) });
       expect(res.status).toBe(502);
       expect(res.body.error).toMatchObject({ code: "AI_PROVIDER_ERROR", message: expect.stringContaining("did not finish") });
+    } finally {
+      await t.close();
+    }
+  });
+});
+
+describe("unsourced comparison cells and missing items", () => {
+  it("backs a quoteless cell with the document's fact or drops its value, and cites the attachment list for a missing item", async () => {
+    class SparseProvider extends MockProvider {
+      override async analyseAcrossDocuments(input: CrossDocumentInput): Promise<CrossDocumentOutput> {
+        const [form, licence] = input.documents;
+        return {
+          summary: "Sparse.",
+          findings: [{ category: "missing", severity: "high", kind: "extracted_fact", title: "Missing: GST certificate", detail: "Not provided.", confidence: 0.9, sources: [] }],
+          comparison: [
+            {
+              field: "licence_number", label: "Licence number", status: "mismatch", note: null,
+              cells: [
+                { documentId: form!.id, value: "TL-2024-55812", quote: null, locator: null },
+                { documentId: licence!.id, value: "TL-2024-55821", quote: null, locator: null },
+              ],
+            },
+            { field: "made_up_field", label: "Made up", status: "single_source", note: null, cells: [{ documentId: form!.id, value: "42", quote: null, locator: null }] },
+          ],
+          missing: [{ item: "GST certificate", reason: "Listed but not uploaded.", expectedIn: null, sources: [] }],
+        };
+      }
+    }
+    const t = buildTestApp({ provider: new SparseProvider(), ocr: offlineOcr });
+    try {
+      const up = await request(t.app)
+        .post("/api/documents")
+        .attach("files", samplePath("valid/01-loan-application-form.pdf"))
+        .attach("files", samplePath("valid/02-trade-licence.txt"));
+      const ids = (up.body.accepted as Array<{ id: string }>).map((d) => d.id);
+      const res = await request(t.app).post("/api/analyses").send({ instruction: "Identify inconsistencies", documentIds: ids });
+      expect(res.status).toBe(201);
+      const result = AnalysisResultSchema.parse(res.body);
+      const licence = result.comparison.find((r) => r.field === "licence_number")!;
+      for (const cell of licence.cells) {
+        expect(cell.value).not.toBeNull();
+        expect(cell.source?.verified).toBe(true);
+      }
+      const madeUp = result.comparison.find((r) => r.field === "made_up_field")!;
+      expect(madeUp.cells.every((c) => c.value === null && c.source === null)).toBe(true);
+      const gst = result.missing.find((m) => m.item === "GST certificate")!;
+      expect(gst.sources[0]).toMatchObject({ documentName: "01-loan-application-form.pdf", verified: true });
+      expect(gst.sources[0]!.quote).toMatch(/GST certificate/);
+      expect(result.findings.find((f) => f.title === "Missing: GST certificate")!.sources).toHaveLength(1);
     } finally {
       await t.close();
     }
