@@ -40,7 +40,7 @@ export function analysisToMarkdown(result: AnalysisResult): string {
 
   out.push("# DocBench analysis", "");
   out.push(`**Instruction:** ${result.instruction.trim()}`, "");
-  out.push(`- Run: ${result.createdAt} · ${providerLabel(result.provider, result.model)} · ${formatDuration(stats.durationMs)}`);
+  out.push(`- Run: ${result.createdAt} · ${providerLabel(result.provider)} · ${formatDuration(stats.durationMs)}`);
   out.push(`- Documents (${result.documents.length}): ${result.documents.map((d) => d.name).join(", ")}`);
   out.push(`- Citations verified: ${stats.citationsVerified} of ${stats.citationsTotal}`);
   out.push("");

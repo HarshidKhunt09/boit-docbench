@@ -117,8 +117,9 @@ export const STATUS_LABEL: Record<ComparisonStatus, string> = {
   single_source: "Single source",
 };
 
-export function providerLabel(provider: ProviderName, model: string): string {
-  return provider === "openai" ? `OpenAI · ${model}` : "Mock analyst (no API key)";
+/** User-facing name of the analyst that produced a result (model ids are deliberately not shown). */
+export function providerLabel(provider: ProviderName): string {
+  return provider === "openai" ? "AI analysis" : "Offline analyst";
 }
 
 /** Human explanation per rejection code; the server message is shown underneath when it adds detail. */

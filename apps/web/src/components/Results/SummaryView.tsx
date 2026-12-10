@@ -59,7 +59,7 @@ export function SummaryView({ result, onOpenDoc }: { result: AnalysisResult; onO
           <dt>Run</dt>
           <dd>
             <span className="stats__big num">{formatDuration(stats.durationMs)}</span>
-            <span className="stats__note">{providerLabel(result.provider, result.model)}</span>
+            <span className="stats__note">{providerLabel(result.provider)}</span>
           </dd>
         </div>
       </dl>

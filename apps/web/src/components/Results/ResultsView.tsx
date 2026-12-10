@@ -50,7 +50,7 @@ export function ResultsView({
                     <h2 className="results__instruction">{result.instruction}</h2>
           <p className="results__meta">
             <span>{formatRelative(result.createdAt)}</span>
-            <span>{providerLabel(result.provider, result.model)}</span>
+            <span>{providerLabel(result.provider)}</span>
             <span className="num">{formatDuration(stats.durationMs)}</span>
             <span>{result.documents.length} documents</span>
             <span className={allVerified ? "" : "results__meta-warn"}>
