@@ -19,6 +19,7 @@ TASK: Extract the facts of ONE document as key-value pairs, plus a 1-3 sentence 
 - "field" is a normalised snake_case key. Use these canonical keys when they apply: document_type, applicant_name, company_name, registered_address, residential_address, licence_number, licence_expiry, licence_issue_date, application_date, annual_revenue, net_profit, total_debt, existing_loans, loan_repayment, employees, loan_amount, signature, attachments, outstanding_item, unsecured_exposure_limit, relevant_passage.
 - "label" is the label as written in the document, including the period (e.g. "Revenue FY2025-26"); for CSV rows build the label from the row (metric + fiscal year).
 - "value" is the value as written.
+- "period" is the fiscal year the value refers to, written as "FY2025-26" (for a CSV row, take it from the row's year/period column); null when the value is not tied to a period or the period is not stated. Never guess a period.
 - Always include a document_type fact (e.g. "Loan application form", "Trade licence", "Financial statements", "Bank statement", "KYC note", "Policy").`;
 
 export const CROSS_DOCUMENT_SYSTEM_PROMPT = `${SHARED_RULES}

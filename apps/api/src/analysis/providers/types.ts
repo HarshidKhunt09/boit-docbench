@@ -16,6 +16,8 @@ export const RawFactSchema = z.object({
   value: z.string().max(2000),
   quote: z.string().max(2000),
   locator: z.string().max(100),
+  /** Fiscal period the value refers to (e.g. "FY2025-26"); null/absent when not period-based. */
+  period: z.string().max(40).nullish(),
 });
 export type RawFact = z.infer<typeof RawFactSchema>;
 
@@ -40,6 +42,11 @@ export const RawFindingSchema = z.object({
   detail: z.string().max(4000),
   confidence: z.number().min(0).max(1),
   sources: z.array(RawSourceSchema).max(20),
+  /**
+   * Internal, set by the rule engine only: what the finding is about (a canonical field such as
+   * "net_profit", or "missing:<item>"). Used to merge rule and model findings; never sent to a model.
+   */
+  topic: z.string().max(80).optional(),
 });
 export type RawFinding = z.infer<typeof RawFindingSchema>;
 

@@ -19,7 +19,7 @@ export const PER_DOCUMENT_JSON_SCHEMA = object({
   summary: str,
   facts: {
     type: "array",
-    items: object({ field: str, label: str, value: str, quote: str, locator: str }),
+    items: object({ field: str, label: str, value: str, quote: str, locator: str, period: nullableStr }),
   },
 });
 

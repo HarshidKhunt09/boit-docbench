@@ -13,8 +13,8 @@ import type { AnalysisRepo, DocumentRepo } from "../db/repositories.js";
 import { AppError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
 import type { LlmProvider, RawSource } from "./providers/types.js";
-import { fiscalYearOf } from "./providers/mock/fields.js";
 import type { PerDocumentOutput } from "./providers/types.js";
+import { withPeriod } from "./periods.js";
 import { withRuleChecks } from "./ruleChecks.js";
 import { selectContext } from "./selectContext.js";
 import { CitationVerifier } from "./verifyCitations.js";
@@ -70,21 +70,11 @@ export async function runAnalysis(deps: PipelineDeps, request: CreateAnalysisReq
     const verifier = new CitationVerifier(
       documents.map((d) => ({ id: d.id, name: d.originalName, segments: segmentsById.get(d.id) ?? [] })),
     );
-    // CSV facts must carry their fiscal year so periods are never mixed up in comparisons
+    // every fact carries a structured fiscal period, so periods are never mixed up in comparisons
     const perDocRaw: PerDocumentOutput[] = perDocOutputs.map((out, i) => {
       const d = documents[i]!;
-      if (d.format !== "csv") return out;
       const segments = segmentsById.get(d.id) ?? [];
-      return {
-        ...out,
-        facts: out.facts.map((f) => {
-          if (fiscalYearOf(f.label)) return f;
-          const located = verifier.verify({ documentId: d.id, locator: f.locator, quote: f.quote });
-          const row = segments.find((s) => s.locator === (located.verified ? located.locator : f.locator));
-          const fy = row ? fiscalYearOf(row.text) : null;
-          return fy ? { ...f, label: `${f.label} ${fy}` } : f;
-        }),
-      };
+      return { ...out, facts: out.facts.map((f) => withPeriod(f, d.format === "csv" ? { verifier, documentId: d.id, segments } : null)) };
     });
 
     // 4. cross-document pass: facts tagged with documentId, no raw text

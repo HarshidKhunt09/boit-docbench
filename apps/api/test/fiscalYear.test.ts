@@ -6,7 +6,7 @@ import type { LlmProvider, PerDocumentInput } from "../src/analysis/providers/ty
 import { buildTestApp, offlineOcr, samplePath, type TestApp } from "./helpers.js";
 
 /**
- * Behaves like a terse LLM: CSV facts carry no fiscal year in the label and quote only the
+ * Behaves like a terse LLM: CSV facts carry no fiscal year (label or period) and quote only the
  * number, and the cross-document pass returns nothing, so the rule checks must do the work.
  */
 class TerseLlm implements LlmProvider {
@@ -22,7 +22,7 @@ class TerseLlm implements LlmProvider {
       facts: out.facts.map((f) =>
         f.field === "document_type" || f.field === "company_name"
           ? f
-          : { ...f, label: f.label.replace(/\s*FY\S+/, ""), quote: f.value, locator: "row 2" },
+          : { ...f, label: f.label.replace(/\s*FY\S+/, ""), period: null, quote: f.value, locator: "row 2" },
       ),
     };
   }

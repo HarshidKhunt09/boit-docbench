@@ -71,6 +71,36 @@ export const fiscalYearOf = (s: string): string | null => {
   return m ? `FY${m[1]}` : null;
 };
 
+const fy = (endYear: number): string => `FY${endYear - 1}-${String(endYear % 100).padStart(2, "0")}`;
+
+/**
+ * Canonical Indian fiscal year for a period as written: "FY2025-26", "FY 2025/26", "2025-2026",
+ * "FY26" and "FY2026" all become "FY2025-26". Returns null when no fiscal year can be read.
+ */
+export function normalisePeriod(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const s = raw.replace(/[–—]/g, "-");
+  let m = /\b(?:FY\s?)?(\d{4})\s?[-/]\s?(\d{2}|\d{4})\b/i.exec(s);
+  if (m) {
+    const start = Number(m[1]);
+    const end = m[2]!.length === 2 ? Math.floor(start / 100) * 100 + Number(m[2]) : Number(m[2]);
+    return end === start + 1 ? fy(end) : null;
+  }
+  m = /\bFY\s?(\d{4}|\d{2})\b/i.exec(s);
+  if (m) return fy(m[1]!.length === 2 ? 2000 + Number(m[1]) : Number(m[1]));
+  return null;
+}
+
+/** Sort key for a canonical period ("FY2025-26" -> 2025); -1 when it is not one. */
+export function periodRank(period: string): number {
+  const m = /^FY(\d{4})-\d{2}$/.exec(period);
+  return m ? Number(m[1]) : -1;
+}
+
+/** The fiscal year a fact refers to: its structured period, else one written in its label or quote. */
+export const periodOf = (fact: { period?: string | null; label: string; quote: string }): string | null =>
+  normalisePeriod(fact.period) ?? fiscalYearOf(fact.label) ?? fiscalYearOf(fact.quote);
+
 export const humanise = (snake: string): string => {
   const s = snake.replace(/_/g, " ");
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -101,4 +131,12 @@ export function docTypeFromText(text: string): DocTypeKey {
   if (/\bkyc\b|identity/.test(t)) return "kyc_note";
   if (/policy/.test(t)) return "policy";
   return "other";
+}
+
+/** Stable key for a missing item: its document type ("gst_certificate"), "signature", or its normalised words. */
+export function missingKey(item: string): string {
+  const type = docTypeFromText(item);
+  if (type !== "other") return type;
+  if (/signature|signed|sign-off/i.test(item)) return "signature";
+  return item.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }

@@ -1,6 +1,6 @@
 import Papa from "papaparse";
 import type { ContextSection, PerDocumentInput, PerDocumentOutput, RawFact } from "../types.js";
-import { canonicalField, DOC_TYPE_LABEL, humanise, type DocTypeKey } from "./fields.js";
+import { canonicalField, DOC_TYPE_LABEL, humanise, normalisePeriod, type DocTypeKey } from "./fields.js";
 import { keywordsOf } from "../../keywords.js";
 
 interface Line {
@@ -64,12 +64,14 @@ function csvFacts(lines: Line[]): RawFact[] {
         value,
         quote: line.text,
         locator: line.locator,
+        period: normalisePeriod(fy),
       });
     } else if (facts.length < 60) {
       cells.forEach((cell, i) => {
         const h = cols[i];
         if (h && cell.trim() && i !== companyCol) {
-          facts.push({ field: canonicalField(h), label: h, value: cell.trim(), quote: line.text, locator: line.locator });
+          const period = yearCol >= 0 && i !== yearCol ? normalisePeriod(cells[yearCol]) : null;
+          facts.push({ field: canonicalField(h), label: h, value: cell.trim(), quote: line.text, locator: line.locator, period });
         }
       });
     }

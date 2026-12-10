@@ -20,7 +20,7 @@ import type {
   RawMissing,
   RawSource,
 } from "../types.js";
-import { docTypeFromText, fiscalYearOf, humanise, type DocTypeKey } from "./fields.js";
+import { docTypeFromText, humanise, missingKey, periodOf, periodRank, type DocTypeKey } from "./fields.js";
 
 type Doc = CrossDocumentInput["documents"][number] & { type: DocTypeKey };
 type Kind = "name" | "company" | "address" | "id" | "amount" | "count";
@@ -83,16 +83,30 @@ function compareValues(kind: Kind, a: string, b: string): MatchLevel {
   }
 }
 
-/** For period-based facts (revenue by FY) pick the fact for `fy`, else the latest period. */
-function pickFact(facts: RawFact[], fy: string | null): RawFact | undefined {
+/** Amounts and counts are reported per fiscal year; names, addresses and identifiers are not. */
+const isPeriodic = (kind: Kind): boolean => kind === "amount" || kind === "count";
+const PERIODIC_FIELDS = new Set(["annual_revenue", "net_profit", "total_debt", "cash_and_equivalents", "employees"]);
+
+/**
+ * The fact to use from one document.
+ * - Not period-based: the first fact.
+ * - Period-based with `period` given: only a fact for that period (undefined when there is none).
+ * - Period-based without `period`: a lone fact, else the latest fact with a known period. Never the
+ *   first by document order when periods are unknown: that silently mixes fiscal years.
+ */
+export function pickFact(facts: RawFact[], period: string | null, periodic: boolean): RawFact | undefined {
+  if (!periodic) return facts[0];
+  if (period) return facts.find((f) => periodOf(f) === period);
   if (facts.length <= 1) return facts[0];
-  const withFy = facts.map((f) => ({ f, fy: fiscalYearOf(f.label) ?? fiscalYearOf(f.quote) }));
-  if (fy) {
-    const same = withFy.find((x) => x.fy === fy);
-    if (same) return same.f;
-  }
-  return withFy.sort((a, b) => (b.fy ?? "").localeCompare(a.fy ?? ""))[0]?.f;
+  return facts
+    .map((f) => ({ f, rank: periodRank(periodOf(f) ?? "") }))
+    .filter((x) => x.rank >= 0)
+    .sort((a, b) => b.rank - a.rank)[0]?.f;
 }
+
+/** Periods a document reports a field for, latest first. */
+const periodsOf = (facts: RawFact[]): string[] =>
+  [...new Set(facts.map(periodOf).filter((p): p is string => p !== null))].sort((a, b) => periodRank(b) - periodRank(a));
 
 const fmtValue = (kind: Kind, v: string): string => {
   if (kind !== "amount") return `"${v}"`;
@@ -125,15 +139,41 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
 
   /* ---------- field-by-field comparison ---------- */
   for (const rule of RULES) {
-    const refFy = form ? fiscalYearOf(factsOf(form, rule.field)[0]?.label ?? "") : null;
-    const picked = new Map<string, RawFact>();
+    const periodic = isPeriodic(rule.kind);
+    const refDoc = [reference, ...related].find((d): d is Doc => !!d && related.includes(d) && factsOf(d, rule.field).length > 0);
+    if (!refDoc) continue;
+    const refFact = pickFact(factsOf(refDoc, rule.field), null, periodic);
+    if (!refFact) continue;
+    // every other document is compared for the reference's fiscal year, never across years
+    const refFy = periodic ? periodOf(refFact) : null;
+    const picked = new Map<string, RawFact>([[refDoc.id, refFact]]);
+    const otherPeriod: Array<{ doc: Doc; fact: RawFact; periods: string[] }> = [];
     for (const d of related) {
-      const f = pickFact(factsOf(d, rule.field), refFy);
+      if (d.id === refDoc.id) continue;
+      const facts = factsOf(d, rule.field);
+      if (facts.length === 0) continue;
+      const f = pickFact(facts, refFy, periodic);
       if (f) picked.set(d.id, f);
+      else if (refFy) {
+        const latest = pickFact(facts, null, true) ?? facts[0]!;
+        otherPeriod.push({ doc: d, fact: latest, periods: periodsOf(facts) });
+      }
     }
-    if (picked.size === 0) continue;
-    const refDoc = related.find((d) => d.id === reference?.id && picked.has(d.id)) ?? related.find((d) => picked.has(d.id))!;
-    const refFact = picked.get(refDoc.id)!;
+    if (refFy && otherPeriod.length > 0) {
+      const lines = otherPeriod.map(
+        (x) => `${x.doc.name} reports ${x.periods.length ? x.periods.join(", ") : "no stated fiscal year"} (${fmtValue(rule.kind, x.fact.value)})`,
+      );
+      findings.push({
+        category: "insight",
+        severity: "low",
+        kind: "ai_interpretation",
+        title: `${rule.label}: no figure for ${refFy} to compare`,
+        detail: `${refDoc.name} states ${fmtValue(rule.kind, refFact.value)} for ${refFy}, but ${lines.join("; ")}. Figures for different fiscal years were not compared; ask for ${refFy} figures to verify the declaration.`,
+        confidence: 0.85,
+        sources: dedupeSources([src(refDoc, refFact), ...otherPeriod.map((x) => src(x.doc, x.fact))]),
+        topic: rule.field,
+      });
+    }
 
     let status: ComparisonStatus = picked.size === 1 ? "single_source" : "match";
     const differing: Array<{ doc: Doc; fact: RawFact; level: MatchLevel }> = [];
@@ -154,7 +194,15 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
     if (rule.kind === "id" && differing.some((x) => isTransposition(refFact.value, x.fact.value))) {
       note = "Digits appear transposed";
     }
-    if (rule.kind === "amount" && refFy) note = `Compared for ${refFy}`;
+    if (periodic && refFy && picked.size > 1) note = `Compared for ${refFy}`;
+    if (otherPeriod.length > 0) {
+      const names = otherPeriod.map((x) => x.doc.name).join(", ");
+      note = `${note ? `${note}. ` : ""}Not compared: ${names} ${otherPeriod.length === 1 ? "has" : "have"} no ${refFy} figure`;
+    }
+    if (periodic && !refFy) {
+      const latest = [...picked.values()].map(periodOf).find((p): p is string => p !== null);
+      if (latest) note = `${refDoc.name} states no fiscal year; compared with the latest reported period (${latest})`;
+    }
 
     comparison.push({
       field: rule.field,
@@ -188,13 +236,14 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
         detail: `${rule.label} differs across documents. ${lines.join("; ")}.${extra}`,
         confidence: level === "mismatch" ? 0.95 : 0.8,
         sources: dedupeSources([src(refDoc, refFact), ...differing.map((x) => src(x.doc, x.fact))]),
+        topic: rule.field,
       });
     }
   }
 
   for (const [field, label] of SINGLE_SOURCE_FIELDS) {
     const cells = docs.map((d) => {
-      const f = related.includes(d) ? pickFact(factsOf(d, field), null) : undefined;
+      const f = related.includes(d) ? pickFact(factsOf(d, field), null, PERIODIC_FIELDS.has(field)) : undefined;
       return { documentId: d.id, value: f?.value ?? null, quote: f?.quote ?? null, locator: f?.locator ?? null };
     });
     const present = cells.filter((c) => c.value !== null);
@@ -219,6 +268,7 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
         detail: `${d.name} is valid until ${f.value}${appDate ? `, but the application is dated ${appDate.f.value}` : ""} (${days} days later). Evidence of renewal is needed before approval.`,
         confidence: 0.95,
         sources: dedupeSources([src(d, f), ...(appDate ? [src(appDate.d, appDate.f)] : [])]),
+        topic: "licence_expiry",
       });
     }
   }
@@ -234,11 +284,13 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
           evidence.push(...emis.map((e) => src(o, e)));
           reasons.push(`${o.name} shows ${emis.length} loan EMI debit${emis.length > 1 ? "s" : ""} (${emis[0]!.value})`);
         }
-        const debt = pickFact(factsOf(o, "total_debt"), null);
+        // the latest reported period; skipped when several figures have no readable period
+        const debt = pickFact(factsOf(o, "total_debt"), null, true);
         const amount = debt ? parseAmount(debt.value) : null;
         if (debt && amount && amount > 0) {
+          const period = periodOf(debt);
           evidence.push(src(o, debt));
-          reasons.push(`${o.name} reports total debt of ${formatInr(amount)}${fiscalYearOf(debt.label) ? ` (${fiscalYearOf(debt.label)})` : ""}`);
+          reasons.push(`${o.name} reports total debt of ${formatInr(amount)}${period ? ` (${period})` : ""}`);
         }
       }
       if (evidence.length === 0) continue;
@@ -250,6 +302,7 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
         detail: `${d.name} declares no existing loans, but ${reasons.join("; ")}. The applicant appears to have undisclosed borrowings.`,
         confidence: 0.9,
         sources: dedupeSources([src(d, f), ...evidence]),
+        topic: "existing_loans",
       });
     }
   }
@@ -271,6 +324,7 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
         : `${d.name} sets the maximum unsecured exposure at ${f.value}.`,
       confidence: exceeds ? 0.75 : 0.9,
       sources: dedupeSources([src(d, f), ...(exceeds && loan ? [src(loan.d, loan.f)] : [])]),
+      ...(exceeds ? { topic: "loan_amount" } : {}),
     });
   }
 
@@ -342,6 +396,7 @@ export function crossCheck(input: CrossDocumentInput): CrossDocumentOutput {
       detail: m.reason,
       confidence: 0.9,
       sources: m.sources,
+      topic: `missing:${missingKey(m.item)}`,
     });
   }
 
@@ -419,7 +474,7 @@ const METRICS: Array<[string, string]> = [
 function financialComparison(docs: Doc[], comparison: RawComparisonRow[], findings: RawFinding[]): void {
   const statements = docs.filter((d) => d.type === "financial_statements" && factsOf(d, "company_name").length > 0);
   if (statements.length < 2) return;
-  const metric = (d: Doc, field: string): RawFact | undefined => pickFact(factsOf(d, field), null);
+  const metric = (d: Doc, field: string): RawFact | undefined => pickFact(factsOf(d, field), null, true);
   for (const [field, label] of METRICS) {
     if (!statements.some((d) => metric(d, field))) continue;
     comparison.push({
